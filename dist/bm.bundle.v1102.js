@@ -71532,6 +71532,53 @@ var PayrollPage = {
   },
   _saveBouncieNote: function(d, v) { try { localStorage.setItem('bm-payroll-note-' + d, v); if (typeof UI !== 'undefined') UI.toast('Note saved'); } catch(e) {} },
 
+  // ── v1097: Sales commissions (separate from hourly payroll) ──
+  // 8% of the job total for work SOLD by each salesperson. Attribution:
+  // a job.salesperson field if present, else the legacy "D —/C —/M —" name
+  // prefix. Doug + Catherine + Michelle only. Computed live from jobs; no
+  // new table (it's a read-only roll-up).
+  _COMMISSION_RATE: 0.08,
+  _salesPerson: function(job) {
+    var s = (job.salesperson || job.sales_person || '').toString().toLowerCase();
+    if (s) {
+      if (s.indexOf('doug') >= 0) return 'Doug';
+      if (s.indexOf('cath') >= 0 || s.indexOf('conway') >= 0) return 'Catherine';
+      if (s.indexOf('mich') >= 0 || s.indexOf('melagrano') >= 0) return 'Michelle';
+      if (s === 'd') return 'Doug'; if (s === 'c') return 'Catherine'; if (s === 'm') return 'Michelle';
+    }
+    var m = /^\s*([DCM])\s*[—\-]/.exec(job.clientName || job.client_name || '');
+    return m ? { D:'Doug', C:'Catherine', M:'Michelle' }[m[1]] : null;
+  },
+  _renderCommissions: function() {
+    var jobs = (typeof DB !== 'undefined' && DB.jobs) ? DB.jobs.getAll() : [];
+    var agg = { Doug:{n:0,t:0}, Catherine:{n:0,t:0}, Michelle:{n:0,t:0} };
+    var tagged = 0;
+    jobs.forEach(function(j) {
+      var w = PayrollPage._salesPerson(j);
+      if (w && agg[w]) { agg[w].n++; agg[w].t += (parseFloat(j.total) || 0); tagged++; }
+    });
+    var money = (typeof UI !== 'undefined' && UI.money) ? UI.money : function(n){ return '$' + (n||0).toFixed(0); };
+    var rows = ['Doug','Catherine','Michelle'].map(function(p) {
+      var a = agg[p], comm = a.t * PayrollPage._COMMISSION_RATE;
+      return '<div style="display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:10px 14px;border-top:1px solid var(--border);align-items:baseline;">'
+        + '<div style="font-weight:600;font-size:13px;">' + p + ' <span style="font-size:11px;color:var(--text-light);font-weight:400;">(' + a.n + ' sale' + (a.n === 1 ? '' : 's') + ')</span></div>'
+        + '<div style="font-size:12px;color:var(--text-light);text-align:right;white-space:nowrap;">' + money(a.t) + '</div>'
+        + '<div style="font-size:14px;font-weight:800;color:var(--green-dark);text-align:right;white-space:nowrap;">' + money(comm) + '</div>'
+        + '</div>';
+    }).join('');
+    var lowTag = tagged < jobs.length * 0.5;
+    return '<details style="margin-top:20px;background:var(--white);border:1px solid var(--border);border-radius:12px;overflow:hidden;">'
+      + '<summary style="padding:12px 16px;cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;">'
+      +   '<span>🏷 Sales Commissions <span style="font-weight:500;color:var(--text-light);font-size:12px;">8% · separate from hourly pay</span></span><span style="font-size:11px;color:var(--text-light);font-weight:500;">tap ▾</span>'
+      + '</summary>'
+      + '<div style="display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:8px 14px 2px;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-light);letter-spacing:.4px;"><div>Salesperson</div><div style="text-align:right;">Sales $</div><div style="text-align:right;">8% comm</div></div>'
+      + rows
+      + '<div style="padding:10px 16px;font-size:11px;color:' + (lowTag ? '#b45309' : 'var(--text-light)') + ';line-height:1.5;border-top:1px solid var(--border);">'
+      +   (lowTag ? '⚠ ' : '') + 'Counts jobs tagged to a salesperson (' + tagged + ' of ' + jobs.length + ' tagged). Untagged jobs are not counted — set a job\'s salesperson (or prefix its name &ldquo;M — …&rdquo;) to include it. Commission is 8% of job total; separate from hourly payroll.'
+      + '</div>'
+      + '</details>';
+  },
+
   render: function() {
     var self = PayrollPage;
     self._bouncieLoaded = false;
@@ -71704,6 +71751,9 @@ var PayrollPage = {
     // ── Earnings Ledger (v1082) — earned vs paid per member ──
     html += '<div id="pay-ledger" style="margin-top:20px;"><div style="font-size:12px;color:var(--text-light);">Loading earnings ledger…</div></div>';
     setTimeout(PayrollPage._loadLedger, 0);
+
+    // ── Sales Commissions (v1097) — 8%, separate from hourly payroll ──
+    html += self._renderCommissions();
 
     // v383: My Pay (employeecenter) folded under Payroll. Link at bottom for now;
     // will pull out to its own page once Crew View ships and crew-vs-admin nav splits.
