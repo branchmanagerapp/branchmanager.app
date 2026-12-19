@@ -1,5 +1,5 @@
 {
-  "version": 1287,
+  "version": 1288,
   "released": "2026-12-19",
-  "notes": "Marketing: edit a post's video. Drag clip ends, move, split, mute, add, save"
+  "notes": "Video editor keyboard: space plays and stops, up and down move between clips"
 }
