@@ -61,6 +61,7 @@ var StaleClients = {
     var dormant = [];
     clients.forEach(function(c) {
       if (!c.id || c.status === 'archived' || c.status === 'inactive') return;
+      if (typeof Drafts !== 'undefined' && Drafts.noMarketing(c)) return;
       var k = c.id || (c.name || '').toLowerCase();
       var rev = revByClient[k] || revByClient[(c.name || '').toLowerCase()] || 0;
       if (rev < threshold || threshold <= 0) return;
@@ -269,6 +270,7 @@ var StaleClients = {
     }
     var sendList = clients.filter(function(c) {
       if (!c.id || c.status === 'archived' || c.status === 'inactive') return false;
+      if (typeof Drafts !== 'undefined' && Drafts.noMarketing(c)) return false;
       if (c.outreachDormant === true) return false; // v781: dormant = never auto-text
       if (snoozes[c.id] && Number(snoozes[c.id]) > nowMs) return false;
       var rev = revByClient[c.id] || revByClient[(c.name || '').toLowerCase()] || 0;
