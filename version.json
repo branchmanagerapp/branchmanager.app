@@ -1,5 +1,5 @@
 {
-  "version": 1288,
+  "version": 1289,
   "released": "2026-12-19",
-  "notes": "Video editor keyboard: space plays and stops, up and down move between clips"
+  "notes": "Calendar shows a post and its Google photo as one tile; open it to switch between them; they move together"
 }
