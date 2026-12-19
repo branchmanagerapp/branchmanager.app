@@ -754,10 +754,11 @@ var SocialBranch = {
       var preview = type === 'video'
         ? '<video src="' + UI.esc(SocialBranch._vidSrc(src)) + '" data-src="' + UI.esc(src) + '" onclick="SocialBranch._playClip(this.dataset.src)" style="width:100%;height:100%;object-fit:cover;cursor:pointer;" muted playsinline preload="metadata"></video><div style="position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;letter-spacing:.5px;font-weight:700;">VIDEO</div>'
         : '<img src="' + UI.esc(src) + '" style="width:100%;height:100%;object-fit:cover;">';
-      return '<div style="position:relative;width:96px;height:96px;border-radius:8px;overflow:hidden;background:var(--bg);">'
+      var canEdit = type === 'video' && typeof VideoEdit !== 'undefined';
+      return '<div style="width:96px;"><div style="position:relative;width:96px;height:96px;border-radius:8px;overflow:hidden;background:var(--bg);">'
         + preview
         + '<button onclick="SocialBranch._removeMedia(' + i + ')" style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:1;">×</button>'
-        + '</div>';
+        + '</div>' + (canEdit ? '<button type="button" onclick="SocialBranch._editVideo(' + i + ')" class="btn btn-primary" style="width:96px;margin-top:6px;padding:9px 0;font-size:13px;">✂️ Edit video</button>' : '') + '</div>';
     }).join('');
     // Update network compat in place (don't full-page-reload or we lose caption scroll/cursor)
     if (document.getElementById('sb-networks') && SocialBranch._tab === 'compose') {
@@ -775,6 +776,47 @@ var SocialBranch = {
       var hint = document.getElementById('sb-media-type-hint');
       if (hint) hint.textContent = mediaType === 'video' ? 'Video detected — GMB excluded (no video support).' : mediaType === 'image' ? 'Photo detected — YouTube/TikTok hidden.' : 'Attach media to enable more networks.';
     }
+  },
+
+  // v1287: mini video editor. The clip list (source, start, end, sound) is kept with the post in results.edits,
+  // keyed by the finished video's link, so opening it again gives the separate clips back.
+  _edits: {},
+  _editVideo: function(i) {
+    var url = (SocialBranch._draftMedia || [])[i]; if (!url) return;
+    var ep = SocialBranch._editingPost || {};
+    var saved = SocialBranch._edits[url] || (ep.results && ep.results.edits && ep.results.edits[url]);
+    var clips = (saved && saved.length) ? saved : [{ src: url }];
+    if (!saved && /^data:/i.test(url)) {
+      var m = /^data:([^;,]+)[^,]*;base64,(.+)$/.exec(url), bin = atob(m[2]), b = new Uint8Array(bin.length);
+      for (var j = 0; j < bin.length; j++) b[j] = bin.charCodeAt(j);
+      var f = new Blob([b], { type: m[1] });
+      clips = [{ src: URL.createObjectURL(f), file: f }];
+    }
+    VideoEdit.open({ clips: clips, onSave: function(blob, list) {
+      return new Promise(function(ok, no) { var r = new FileReader(); r.onload = function() { ok(r.result); }; r.onerror = function() { no(new Error('read failed')); }; r.readAsDataURL(blob); })
+        .then(function(d) { return SocialBranch._uploadMediaToPublicUrls([d]); })
+        .then(function(u) {
+          var out = u[0], at = (SocialBranch._draftMedia || []).indexOf(url);
+          if (at < 0) throw new Error('the post was closed');
+          if (list.every(function(c) { return /^https?:/i.test(c.src); })) SocialBranch._edits[out] = list.map(function(c) { return { src: c.src, in: c.in, out: c.out, mute: c.mute }; });
+          var media = SocialBranch._draftMedia.slice(); media[at] = out;
+          // A post that is already saved gets the new video right away, so a scheduled one can't go out with the old cut.
+          var p = ep.id ? SocialBranch._getPosts().find(function(x) { return x.id === ep.id; }) : null, msg = 'Video saved.';
+          if (p && (p.status === 'draft' || p.status === 'approved' || p.status === 'scheduled')) {
+            p = Object.assign({}, p, { media: media }); SocialBranch._keepEdits(p);
+            SocialBranch._upsertPost(p); ep.results = p.results; ep.media = media;
+            if (p.status === 'scheduled') msg = 'Video saved. It still goes out ' + SocialBranch._formatWhen(p.scheduledAt) + '.';
+          } else if (p) msg = 'Saved, but this post already went out with the earlier video.';
+          SocialBranch._renderMediaPreview(media);
+          UI.toast(msg, 'success');
+        });
+    } });
+  },
+  _keepEdits: function(post) {
+    var old = (post.results && post.results.edits) || {}, keep = {};
+    (post.media || []).forEach(function(u) { var e = SocialBranch._edits[u] || old[u]; if (e) keep[u] = e; });
+    if (Object.keys(keep).length) post.results = Object.assign({}, post.results, { edits: keep });
+    else if (post.results && post.results.edits) { post.results = Object.assign({}, post.results); delete post.results.edits; }
   },
 
   _removeMedia: function(i) {
@@ -841,6 +883,7 @@ var SocialBranch = {
     post.networks = networks;
     post.scheduledAt = schedule ? new Date(schedule).toISOString() : '';
     post.createdAt = post.createdAt || new Date().toISOString();
+    SocialBranch._keepEdits(post);
 
     if (action === 'draft') {
       post.status = (post.status === 'approved') ? 'approved' : 'draft';   // v1232: editing never un-approves a day
@@ -1663,6 +1706,7 @@ var SocialBranch = {
           p.scheduledAt = row.scheduled_at || '';
           p.status = row.status;
           if (row.work_day_id) p.workDayId = row.work_day_id;
+          if (row.results) p.results = row.results;
           p.updatedAt = row.updated_at;
           changed = true;
         }

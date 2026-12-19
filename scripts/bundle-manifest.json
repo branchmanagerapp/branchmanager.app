@@ -88,6 +88,7 @@
     "src/pages/payments.js",
     "src/pages/workflow.js",
     "src/pages/reviews.js",
+    "src/pages/videoedit.js",
     "src/pages/socialbranch.js",
     "src/pages/marketingsite.js",
     "src/pages/timetrack.js",
