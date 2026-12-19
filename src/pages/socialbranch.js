@@ -106,8 +106,10 @@ var SocialBranch = {
       + '</div>';
 
     // Tabs
+    var nDrafts = self._getPosts().filter(function(p) { return p.status === 'draft' || p.status === 'approved'; }).length;
     var tabs = [
       { id:'calendar',  label:'Calendar',   icon:'calendar' },
+      { id:'drafts',    label:'Drafts' + (nDrafts ? ' (' + nDrafts + ')' : ''), icon:'file-text' },
       { id:'dashboard', label:'Dashboard',  icon:'layout-dashboard' },
       { id:'emails',    label:'Customer Emails', icon:'mail' },
       { id:'compose',   label:'Compose',    icon:'pencil' },
@@ -122,9 +124,9 @@ var SocialBranch = {
       { id:'referrals', label:'Referrals',    icon:'users-round' },
       { id:'leads',     label:'Lead Sources', icon:'pie-chart' }
     ];
-    // v1238: thinned (Doug: "I don't even like the whole marketing tab") — 4 tabs you use, the rest under More.
-    var MAIN = ['calendar', 'dashboard', 'emails', 'accounts', 'reviews', 'leads'];
-    var more = tabs.filter(function(t) { return MAIN.indexOf(t.id) < 0; });
+    // v1286: five tabs Doug uses, the rest under More. Compose has the New Post button.
+    var MAIN = ['calendar', 'drafts', 'emails', 'reviews', 'accounts'];
+    var more = tabs.filter(function(t) { return MAIN.indexOf(t.id) < 0 && t.id !== 'compose'; });
     html += '<div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:18px;overflow-x:auto;white-space:nowrap;align-items:center;">';
     tabs.filter(function(t) { return MAIN.indexOf(t.id) >= 0; }).forEach(function(t) {
       var active = tab === t.id;
@@ -140,6 +142,7 @@ var SocialBranch = {
       case 'compose':   html += self._renderCompose();   break;
       case 'bulk':      html += self._renderBulk();      break;
       case 'calendar':  html += self._renderCalendar();  break;
+      case 'drafts':    html += self._draftsPanelHtml(self._getPosts()); self._ensureWorkDays(self._getPosts()); break;
       case 'library':   html += (typeof MediaCenter !== 'undefined' ? MediaCenter.render() : '<div style="padding:40px;text-align:center;color:var(--text-light);">Media library unavailable.</div>'); break;
       case 'accounts':  html += self._renderAccounts();  break;
       case 'analytics': html += self._renderAnalytics(); break;
@@ -158,6 +161,7 @@ var SocialBranch = {
     setTimeout(function() {
       if (typeof lucide !== 'undefined') lucide.createIcons();
       if (self._tab === 'calendar') self._initCalendarDnD();
+      self._loadVidThumbs();
     }, 80);
 
     return html;
@@ -188,7 +192,9 @@ var SocialBranch = {
     var now = Date.now();
     var scheduled = posts.filter(function(p){ return p.status === 'scheduled'; }).sort(function(a,b){ return new Date(a.scheduledAt) - new Date(b.scheduledAt); });
     var recent = posts.filter(function(p){ return p.status === 'posted' || p.status === 'failed'; }).sort(function(a,b){ return new Date(b.postedAt || b.createdAt) - new Date(a.postedAt || a.createdAt); }).slice(0, 8);
-    var connected = SocialBranch._getConnectedNetworks();
+    // Only accounts really signed in. The webhook alone used to count as all 7 networks.
+    var native = SocialBranch._nativeStatus();
+    var nConnected = SocialBranch.NETWORKS.filter(function(n) { return !!native[n.id]; }).length;
 
     // v655: Website Visitors widget at top of Marketing dashboard.
     // Uses shared AnalyticsWidget module — single source of truth.
@@ -209,7 +215,7 @@ var SocialBranch = {
     html += SocialBranch._statCard('Scheduled',  scheduled.length,                'calendar', 'var(--accent)');
     html += SocialBranch._statCard('Posted (all-time)', posts.filter(function(p){return p.status==='posted';}).length, 'check-circle', 'var(--green-dark)');
     html += SocialBranch._statCard('Drafts',     posts.filter(function(p){return p.status==='draft' || p.status==='approved';}).length,   'file-text', 'var(--text-light)');
-    html += SocialBranch._statCard('Connected',  connected.length + ' networks',  'link', '#8b5cf6');
+    html += SocialBranch._statCard('Connected',  nConnected ? nConnected + ' network' + (nConnected === 1 ? '' : 's') : (SocialBranch._webhook() ? 'Through Make' : 'None'),  'link', '#8b5cf6');
     html += '</div>';
 
     // Upcoming queue
@@ -224,10 +230,6 @@ var SocialBranch = {
       scheduled.slice(0, 5).forEach(function(p) { html += SocialBranch._postRow(p); });
     }
     html += '</div>';
-
-    // v1229: Drafts ABOVE recent activity (Doug, Sept 20 2026) — what needs a decision comes first.
-    html += SocialBranch._draftsPanelHtml(posts);
-    SocialBranch._ensureWorkDays(posts);
 
     // Recent activity (capped; the full history is in the Calendar tab)
     html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:18px;">'
@@ -307,6 +309,7 @@ var SocialBranch = {
       if (panel) { var tmp = document.createElement('div'); tmp.innerHTML = SocialBranch._draftsPanelHtml(SocialBranch._getPosts()); panel.replaceWith(tmp.firstChild); }
     });
   },
+  _draftsMax: 12,
   _draftsPanelHtml: function(posts) {
     var drafts = posts.filter(function(p){ return p.status === 'draft' || p.status === 'approved'; }).sort(function(a,b){ return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0); });
     var html = '<div id="sb-drafts-panel" style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px;">'
@@ -318,10 +321,31 @@ var SocialBranch = {
     if (drafts.length === 0) {
       html += '<div style="padding:16px;text-align:center;color:var(--text-light);font-size:14px;">Nothing waiting. Tonight\'s photos and videos land here with a caption, ready to approve.</div>';
     } else {
-      drafts.slice(0, 12).forEach(function(p) { html += SocialBranch._draftRow(p); });
-      if (drafts.length > 12) html += '<div style="padding:10px 0 0;font-size:12px;color:var(--text-light);">+ ' + (drafts.length - 12) + ' more in the Calendar tab.</div>';
+      drafts.slice(0, SocialBranch._draftsMax).forEach(function(p) { html += SocialBranch._draftRow(p); });
+      if (drafts.length > SocialBranch._draftsMax) html += '<button onclick="SocialBranch._moreDrafts()" style="width:100%;margin-top:10px;padding:10px;background:var(--white);border:1px solid var(--border);border-radius:8px;font-size:13px;cursor:pointer;">Show more (' + (drafts.length - SocialBranch._draftsMax) + ' left)</button>';
     }
     return html + '</div>';
+  },
+  _moreDrafts: function() {
+    SocialBranch._draftsMax += 12;
+    var panel = document.getElementById('sb-drafts-panel'); if (!panel) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = SocialBranch._draftsPanelHtml(SocialBranch._getPosts()); panel.replaceWith(tmp.firstChild);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  },
+  // Small square picture for a post. Videos load their first frame only once on screen (the strip can hold dozens).
+  _thumb: function(m, px) {
+    if (!m || !/^https?:|^data:(image|video)/.test(m)) return '';
+    var css = 'width:' + px + 'px;height:' + px + 'px;border-radius:6px;object-fit:cover;flex-shrink:0;background:var(--border);';
+    return SocialBranch._detectMediaType(m) === 'video'
+      ? '<video data-thumb-src="' + UI.esc(SocialBranch._vidSrc(m)) + '" muted playsinline preload="none" style="' + css + 'pointer-events:none;"></video>'
+      : '<img src="' + UI.esc(m) + '" alt="" loading="lazy" draggable="false" style="' + css + '">';
+  },
+  _loadVidThumbs: function() {
+    var vids = document.querySelectorAll('video[data-thumb-src]');
+    var go = function(v) { var s = v.getAttribute('data-thumb-src'); if (!s) return; v.removeAttribute('data-thumb-src'); v.preload = 'metadata'; v.src = s; };
+    if (typeof IntersectionObserver === 'undefined') { Array.prototype.forEach.call(vids, go); return; }
+    var io = new IntersectionObserver(function(es) { es.forEach(function(e) { if (e.isIntersecting) { io.unobserve(e.target); go(e.target); } }); });
+    Array.prototype.forEach.call(vids, function(v) { io.observe(v); });
   },
   // ── v1236 MORNING CLIP PASS ──────────────────────────────────────────────
   // One clip at a time (autoplay, muted, loop) → Keep / Drop. Dropped clips leave the day (work_days.photos) and the
@@ -527,7 +551,7 @@ var SocialBranch = {
       return net ? '<span title="' + net.name + '" style="margin-right:4px;color:' + net.color + ';">' + SocialBranch._netIcon(net.icon, 12) + '</span>' : '';
     }).join('');
     var preview = (p.caption || '').substring(0, 80) + ((p.caption || '').length > 80 ? '…' : '');
-    var thumb = (p.media && p.media[0]) ? '<img src="' + UI.esc(p.media[0]) + '" style="width:42px;height:42px;border-radius:6px;object-fit:cover;">' : '<div style="width:42px;height:42px;border-radius:6px;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--text-light);"><i data-lucide="file-text" style="width:18px;height:18px;"></i></div>';
+    var thumb = SocialBranch._thumb((p.media || [])[0], 42) ? SocialBranch._thumb(p.media[0], 42) : '<div style="width:42px;height:42px;border-radius:6px;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--text-light);"><i data-lucide="file-text" style="width:18px;height:18px;"></i></div>';
     return '<div onclick="SocialBranch._editPost(\'' + p.id + '\')" style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border);cursor:pointer;">'
       + thumb
       + '<div style="flex:1;min-width:0;">'
@@ -834,7 +858,7 @@ var SocialBranch = {
       SocialBranch._publishNow(post);
     } else {
       UI.toast(post.status === 'scheduled' ? 'Scheduled.' : 'Draft saved.');
-      SocialBranch._goTab(post.status === 'scheduled' ? 'calendar' : 'dashboard');
+      SocialBranch._goTab(post.status === 'scheduled' ? 'calendar' : (post.status === 'draft' ? 'drafts' : 'dashboard'));
     }
   },
 
@@ -1167,9 +1191,7 @@ var SocialBranch = {
           return n ? '<span style="color:' + n.color + ';">' + SocialBranch._netIcon(n.icon, 10) + '</span>' : '';
         }).join('');
         var caption = UI.esc((p.caption || '(no caption)').substring(0, 90));
-        var thumb = (p.media && p.media[0] && /^https?:|^data:image/.test(p.media[0]))
-          ? '<img src="' + UI.esc(p.media[0]) + '" style="width:34px;height:34px;border-radius:4px;object-fit:cover;flex-shrink:0;">'
-          : '';
+        var thumb = SocialBranch._thumb((p.media || [])[0], 48);
         // Horizontal card (v382): min-width keeps each chip readable in the strip.
         html += '<div data-post-id="' + UI.esc(p.id) + '" draggable="true" onclick="SocialBranch._editPost(\'' + p.id + '\')" style="display:flex;gap:8px;align-items:flex-start;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;cursor:grab;font-size:12px;line-height:1.3;min-width:220px;max-width:260px;flex-shrink:0;">'
           + thumb
