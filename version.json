@@ -1,5 +1,5 @@
 {
-  "version": 1289,
+  "version": 1290,
   "released": "2026-12-19",
-  "notes": "Calendar shows a post and its Google photo as one tile; open it to switch between them; they move together"
+  "notes": "Previous and Next buttons to go through posts one at a time; Save keeps a post scheduled; Post now is its own button and asks first"
 }
