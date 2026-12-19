@@ -516,6 +516,7 @@ var AutomationsPage = {
         return j.status === 'completed' && !j.reviewSentAt && new Date(j.completedAt || j.updatedAt || j.createdAt).getTime() <= cutoff;
       });
     }
+    jobs = jobs.filter(function(j) { return !(typeof Drafts !== 'undefined' && Drafts.noMarketing(j.clientId)); });
     var _targets = jobs.filter(function(j) {
       var c = j.clientId ? DB.clients.getById(j.clientId) : null;
       return !!(j.clientEmail || (c && c.email));

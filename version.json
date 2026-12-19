@@ -1,5 +1,5 @@
 {
-  "version": 1284,
+  "version": 1285,
   "released": "2026-12-19",
-  "notes": "Customer emails have their own Marketing tab; Send asks first"
+  "notes": "Customers tagged do-not-market are left out of marketing"
 }

@@ -26,6 +26,13 @@
     return (typeof SupabaseDB !== 'undefined' && SupabaseDB.client) ? SupabaseDB.client : null;
   }
 
+  // Customers tagged "do-not-market" never get outreach (Doug, Dec 19 2026). Takes a client or its id.
+  // Quotes, invoices and appointment messages do not come through here, so they still work.
+  function noMarketing(c) {
+    if (c && typeof c !== 'object') { try { c = DB.clients.getById(c); } catch (e) { c = null; } }
+    return !!(c && (c.tags || []).some(function(t) { return String(t).trim().toLowerCase().replace(/[\s_]+/g, '-') === 'do-not-market'; }));
+  }
+
   // Queue a single draft. Returns a Promise that resolves with {ok, error?, id?}.
   // Required: trigger, client_id OR (to_email OR to_phone), channel
   // Recommended: client_name, subject (email), body_text
@@ -34,6 +41,7 @@
     var sb = _sb();
     var tid = _tenantId();
     if (!sb || !tid) return Promise.resolve({ ok: false, error: 'No cloud sync — draft not queued' });
+    if (noMarketing(opts.client_id)) return Promise.resolve({ ok: false, error: (opts.client_name || 'This customer') + ' is marked do-not-market' });
     var trigger = opts.trigger || 'manual_outreach';
     var channel = opts.channel || (opts.to_email ? 'email' : 'sms');
 
@@ -229,6 +237,7 @@
 
   window.Drafts = {
     queue: queue,
+    noMarketing: noMarketing,
     queueWithToast: queueWithToast,
     queueMany: queueMany,
     previewEmail: previewEmail,
