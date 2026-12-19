@@ -603,6 +603,8 @@ var SocialBranch = {
     + '.sb-mock video.ph{background:#000}.sb-mock .note{font-size:11px;color:var(--text-light);margin-top:8px;line-height:1.5}'
     + '.sb-netchip{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;border:2px solid var(--border);background:var(--white);font-size:14px;font-weight:600;cursor:pointer;user-select:none}.sb-netchip input{margin:0;width:16px;height:16px}.sb-netchip.on{border-color:var(--net)}.sb-netchip.off{opacity:.55;cursor:not-allowed}.sb-netchip small{font-weight:400;font-size:11px;color:var(--text-light)}'
     + '.sb-compose-grid{display:grid;grid-template-columns:1fr 470px;gap:16px;align-items:start}.sb-compose-grid .sb-side{position:sticky;top:12px}'
+    + '#sb-walk{position:sticky;bottom:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:10px 14px;background:var(--white);border:1px solid var(--border);border-radius:12px;box-shadow:0 -2px 12px rgba(0,0,0,.08)}#sb-walk button,#sb-walk span{white-space:nowrap}#sb-walk button{min-height:46px}@media(max-width:480px){#sb-walk{padding:8px 10px;gap:6px}#sb-walk button{padding:12px 11px !important;font-size:14px !important}}'
+    + 'html.bm-bottom-nav #sb-walk{bottom:calc(66px + env(safe-area-inset-bottom,0px))}html.bm-bottom-nav:has(#sb-walk) #bm-fab{display:none !important}'
     + '@media(max-width:900px){.sb-compose-grid{grid-template-columns:1fr !important}.sb-compose-grid .sb-side{position:static}}',
   _ensureMockCss: function() {
     if (document.getElementById('sb-mock-css')) return;
@@ -648,6 +650,7 @@ var SocialBranch = {
   },
   _updateMockPreview: function() {
     var host = document.getElementById('sb-preview'); if (host) host.innerHTML = SocialBranch._renderMockPreview();
+    SocialBranch._walkLabel();
   },
   // datetime-local boxes show and read LOCAL time. Filling them from toISOString() (UTC) moved a
   // post 4-5 hours later every time it was opened and saved.
@@ -661,7 +664,8 @@ var SocialBranch = {
     SocialBranch._ensureMockCss();
     var draft = SocialBranch._editingPost || { id:'', caption:'', media:[], networks:[], scheduledAt:'', status:'draft' };
     var lbl = function(t) { return '<label style="display:block;font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">' + t + '</label>'; };
-    var html = '<div class="sb-compose-grid">';
+    SocialBranch._composeBase = null;
+    var html = '<div class="sb-compose-grid" oninput="SocialBranch._walkLabel()" onchange="SocialBranch._walkLabel()">';
 
     // ── Left: editor ──
     html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px;">' + SocialBranch._mateSwitch(draft);
@@ -708,7 +712,8 @@ var SocialBranch = {
     // 5. Schedule + tools + actions
     html += '<div style="margin-top:16px;">' + lbl('When')
       + '<input type="datetime-local" id="sb-schedule" value="' + (draft.scheduledAt ? SocialBranch._localInput(draft.scheduledAt) : '') + '" onchange="SocialBranch._updateMockPreview()" style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:15px;font-family:inherit;background:var(--white);color:var(--text);max-width:100%;">'
-      + '<div style="font-size:11px;color:var(--text-light);margin-top:4px;">Leave empty to post as soon as the hourly runner ticks.</div></div>';
+      + '<div style="font-size:11px;color:var(--text-light);margin-top:4px;">' + (draft.status === 'scheduled' ? 'It goes out at this time. Save keeps it scheduled.' : 'Pick a time, then Schedule. Nothing goes out before then.') + '</div></div>';
+    var isSched = draft.status === 'scheduled';
     var hgroups = SocialBranch._getHashtagGroups();
     html += '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
       + '<button id="sb-ai-btn" type="button" onclick="SocialBranch._aiCaption()" style="background:var(--white);border:1px solid var(--border);padding:8px 14px;border-radius:8px;font-size:13px;cursor:pointer;">✨ AI caption</button>'
@@ -717,20 +722,22 @@ var SocialBranch = {
       + '<button type="button" onclick="SocialBranch._createHashtagGroup()" style="background:none;border:1px dashed var(--border);padding:6px 10px;border-radius:14px;font-size:12px;cursor:pointer;color:var(--text-light);">+ hashtag set</button>'
       + '</div>';
     html += '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">'
-      + '<button onclick="SocialBranch._savePost(\'post\')" class="btn btn-primary" style="font-size:15px;padding:12px 18px;">Publish / Schedule</button>'
-      + '<button onclick="SocialBranch._savePost(\'draft\')" style="background:var(--white);border:1px solid var(--border);padding:12px 16px;border-radius:8px;font-size:15px;cursor:pointer;">Save draft</button>'
+      + '<button onclick="SocialBranch._savePost(\'post\')" class="btn btn-primary" style="font-size:15px;padding:12px 18px;">' + (isSched ? 'Save' : 'Schedule') + '</button>'
+      + '<button onclick="SocialBranch._savePost(\'draft\')" style="background:var(--white);border:1px solid var(--border);padding:12px 16px;border-radius:8px;font-size:15px;cursor:pointer;">' + (isSched ? 'Take off schedule' : 'Save draft') + '</button>'
+      + (isSched ? '' : '<button onclick="SocialBranch._savePost(\'now\')" style="background:var(--white);border:1px solid var(--border);padding:12px 16px;border-radius:8px;font-size:15px;cursor:pointer;">Post now</button>')
       + '<button onclick="SocialBranch._clearDraft()" style="background:none;border:none;color:var(--text-light);padding:12px;cursor:pointer;font-size:13px;">Cancel</button>'
       + '</div>';
     html += '</div>';
 
     // ── Right: sticky preview holder (desktop). The inline preview moves here at wide widths via JS below. ──
     html += '<div class="sb-side"><div id="sb-preview-side" style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px;display:none;">' + lbl('How it will look') + '<div id="sb-preview-side-host"></div></div></div>';
-    html += '</div>';
+    html += '</div>' + SocialBranch._walkBar();
 
     setTimeout(function() {
       var ta = document.getElementById('sb-caption'), cc = document.getElementById('sb-charcount');
       if (ta) { var upd = function() { if (cc) cc.textContent = ta.value.length + ' / 2200'; SocialBranch._updateMockPreview(); }; ta.addEventListener('input', upd); upd(); }
       SocialBranch._renderMediaPreview(draft.media || []);
+      SocialBranch._composeBase = SocialBranch._composeState();
       // Wide screens: move the preview into the sticky right column
       var place = function() {
         var pv = document.getElementById('sb-preview'), side = document.getElementById('sb-preview-side'), host = document.getElementById('sb-preview-side-host'), inl = document.querySelector('.sb-preview-inline');
@@ -867,28 +874,36 @@ var SocialBranch = {
     SocialBranch._renderMediaPreview(existing);
   },
 
-  _savePost: function(action) {
+  // stay: save only and let the caller decide what to show next. Returns false when nothing was saved.
+  _savePost: function(action, stay) {
     var caption = (document.getElementById('sb-caption') || {}).value || '';
     var schedule = (document.getElementById('sb-schedule') || {}).value || '';
     var networkInputs = document.querySelectorAll('#sb-networks input[type="checkbox"]:checked');
     var networks = Array.prototype.map.call(networkInputs, function(i) { return i.value; });
 
-    if (action === 'post' && !networks.length) { UI.toast('Pick at least one network', 'error'); return; }
-    if (action === 'post' && !caption && !(SocialBranch._draftMedia || []).length) { UI.toast('Add a caption or media', 'error'); return; }
+    if (action !== 'draft' && !networks.length) { UI.toast('Pick at least one network', 'error'); return false; }
+    if (action !== 'draft' && !caption && !(SocialBranch._draftMedia || []).length) { UI.toast('Add a caption or media', 'error'); return false; }
+
+    // v1290: only "Post now" sends right away, and it asks first. Saving or scheduling never does.
+    if (action === 'post' && !(schedule && +new Date(schedule) > Date.now())) { UI.toast('Pick a time that is still ahead.', 'error'); return false; }
+    if (action === 'now' && !confirm('Post this right now?')) return false;
 
     var post = SocialBranch._editingPost || {};
+    // It went out while this page was open: saving now would put it back in line and post it twice.
+    var stored = post.id && post.status === 'scheduled' ? SocialBranch._getPosts().find(function(x) { return x.id === post.id; }) : null;
+    if (stored && /^(posting|posted)$/.test(stored.status)) { UI.toast('This post already went out, so the change was not saved.', 'error'); return false; }
     var mate = post.id && post.status === 'scheduled' ? SocialBranch._mate(post) : null;
     post.id = post.id || ('sbp_' + Date.now() + '_' + Math.random().toString(36).slice(2,8));
     post.caption = caption;
     post.media = (SocialBranch._draftMedia || []).slice();
     post.networks = networks;
-    post.scheduledAt = schedule ? new Date(schedule).toISOString() : '';
+    post.scheduledAt = schedule && action !== 'now' ? new Date(schedule).toISOString() : '';
     post.createdAt = post.createdAt || new Date().toISOString();
     SocialBranch._keepEdits(post);
 
     if (action === 'draft') {
       post.status = (post.status === 'approved') ? 'approved' : 'draft';   // v1232: editing never un-approves a day
-    } else if (schedule) {
+    } else if (action === 'post') {
       post.status = 'scheduled';
     } else {
       post.status = 'posting';
@@ -902,8 +917,8 @@ var SocialBranch = {
     if (post.status === 'posting') {
       SocialBranch._publishNow(post);
     } else {
-      UI.toast(post.status === 'scheduled' ? (moved ? 'Scheduled. Both posts moved together.' : 'Scheduled.') : 'Draft saved.');
-      SocialBranch._goTab(post.status === 'scheduled' ? 'calendar' : (post.status === 'draft' ? 'drafts' : 'dashboard'));
+      UI.toast(post.status === 'scheduled' ? (moved ? 'Saved. Both posts moved together.' : 'Saved. It stays scheduled.') : 'Draft saved.');
+      if (!stay) SocialBranch._goTab(post.status === 'scheduled' ? 'calendar' : (post.status === 'draft' ? 'drafts' : 'dashboard'));
     }
   },
 
@@ -913,9 +928,59 @@ var SocialBranch = {
     SocialBranch._goTab('calendar');
   },
 
-  _editPost: function(id) {
+  // v1290: step through posts one at a time (Doug, Dec 19 2026). The order is fixed when a post is opened:
+  // scheduled posts by date, drafts as the Drafts tab lists them, sent posts by date. A pair counts once.
+  _walk: [],
+  _walkIds: function(p) {
+    var draft = function(x) { return x.status === 'draft' || x.status === 'approved'; };
+    var t = function(v) { return v ? +new Date(v) : 0; };
+    var all = SocialBranch._getPosts(), list;
+    if (draft(p)) list = all.filter(draft).sort(function(a, b) { return t(b.updatedAt || b.createdAt) - t(a.updatedAt || a.createdAt); });
+    else {
+      var same = p.status === 'scheduled' ? function(x) { return x.status === 'scheduled' && x.scheduledAt; } : function(x) { return (x.status === 'posted' || x.status === 'failed') && (x.scheduledAt || x.postedAt); };
+      list = SocialBranch._pairUp(all.filter(same).sort(function(a, b) { return t(a.scheduledAt || a.postedAt) - t(b.scheduledAt || b.postedAt); })).map(function(x) { return x.p; });
+    }
+    return list.map(function(x) { return x.id; });
+  },
+  _walkAt: function() {
+    var p = SocialBranch._editingPost, w = SocialBranch._walk;
+    if (!p || !p.id) return -1;
+    var i = w.indexOf(p.id);
+    if (i < 0) { var m = SocialBranch._mate(p); i = m ? w.indexOf(m.id) : -1; }
+    return i;
+  },
+  _walkBar: function() {
+    var i = SocialBranch._walkAt(), n = SocialBranch._walk.length;
+    if (i < 0 || n < 2) return '';
+    var btn = function(id, d, off, main, t) { return '<button type="button" id="' + id + '" onclick="SocialBranch._stepPost(' + d + ')"' + (off ? ' disabled' : '') + ' style="padding:12px 16px;border-radius:8px;font-size:15px;font-weight:700;border:1px solid ' + (main ? 'var(--green-dark)' : 'var(--border)') + ';background:' + (main ? 'var(--green-dark)' : 'var(--white)') + ';color:' + (main ? '#fff' : 'var(--text)') + ';cursor:' + (off ? 'default' : 'pointer') + ';opacity:' + (off ? '.4' : '1') + ';">' + t + '</button>'; };
+    return '<div id="sb-walk">' + btn('sb-prev', -1, i === 0, false, '\u2190 Previous')
+      + '<span style="font-size:13px;color:var(--text-light);font-weight:600;">' + (i + 1) + ' of ' + n + '</span>'
+      + btn('sb-next', 1, i === n - 1, true, 'Next \u2192') + '</div>';
+  },
+  _canSaveStep: function() { return /^(scheduled|draft|approved)$/.test((SocialBranch._editingPost || {}).status || ''); },
+  _walkLabel: function() {
+    var b = document.getElementById('sb-next'); if (!b) return;
+    var last = SocialBranch._walkAt() === SocialBranch._walk.length - 1;
+    var save = SocialBranch._canSaveStep() && SocialBranch._composeChanged();
+    b.textContent = save ? (last ? 'Save' : 'Save and next \u2192') : 'Next \u2192';
+    b.disabled = last && !save; b.style.opacity = b.disabled ? '.4' : '1'; b.style.cursor = b.disabled ? 'default' : 'pointer';
+  },
+  _stepPost: function(dir) {
+    var to = SocialBranch._walk[SocialBranch._walkAt() + dir], p = SocialBranch._editingPost;
+    if (!p) return;
+    if (SocialBranch._composeChanged()) {
+      if (dir > 0 && SocialBranch._canSaveStep()) {
+        if (SocialBranch._savePost(p.status === 'scheduled' ? 'post' : 'draft', true) === false) return;
+        if (!to) to = p.id;
+      } else if (!confirm('Your changes to this post are not saved. Leave it and lose them?')) return;
+    }
+    if (to) SocialBranch._editPost(to, true);
+  },
+
+  _editPost: function(id, keepWalk) {
     var p = SocialBranch._getPosts().find(function(x){ return x.id === id; });
     if (!p) return;
+    if (!keepWalk) SocialBranch._walk = SocialBranch._walkIds(p);
     SocialBranch._editingPost = Object.assign({}, p);
     SocialBranch._draftMedia = (p.media || []).slice();
     if (SocialBranch._isGoogleOnly(p)) SocialBranch._previewNet = 'gmb';
@@ -923,16 +988,20 @@ var SocialBranch = {
     SocialBranch._goTab('compose');
   },
   // Switch between the two halves of a pair; ask first if there are changes that were not saved.
+  _composeState: function() {
+    var c = document.getElementById('sb-caption'), w = document.getElementById('sb-schedule');
+    if (!c) return null;
+    var on = Array.prototype.map.call(document.querySelectorAll('#sb-networks input[type="checkbox"]:checked'), function(i) { return i.value; }).sort();
+    return JSON.stringify([c.value, w ? w.value : '', on, SocialBranch._draftMedia || []]);
+  },
+  _composeBase: null,   // the page as it was when the post opened
   _composeChanged: function() {
-    var p = SocialBranch._editingPost, c = document.getElementById('sb-caption'), w = document.getElementById('sb-schedule');
-    if (!p || !c) return false;
-    var on = Array.prototype.map.call(document.querySelectorAll('#sb-networks input[type="checkbox"]:checked'), function(i) { return i.value; }).sort().join();
-    return c.value !== String(p.caption || '').replace(/\r\n?/g, '\n') || (!!w && w.value !== (p.scheduledAt ? SocialBranch._localInput(p.scheduledAt) : ''))
-      || (SocialBranch._draftMedia || []).join() !== (p.media || []).join() || on !== (p.networks || []).slice().sort().join();
+    var now = SocialBranch._composeState();
+    return !!SocialBranch._composeBase && !!now && now !== SocialBranch._composeBase;
   },
   _switchMate: function(id) {
     if (SocialBranch._composeChanged() && !confirm('Your changes to this post are not saved. Switch anyway and lose them?')) return;
-    SocialBranch._editPost(id);
+    SocialBranch._editPost(id, true);
   },
   _mateSwitch: function(draft) {
     var m = draft.id ? SocialBranch._mate(draft) : null;
