@@ -664,7 +664,7 @@ var SocialBranch = {
     var html = '<div class="sb-compose-grid">';
 
     // ── Left: editor ──
-    html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px;">';
+    html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px;">' + SocialBranch._mateSwitch(draft);
 
     // 1. Networks — big tappable chips; the three that post today first, the rest behind "More"
     var connected = SocialBranch._getConnectedNetworks();
@@ -877,6 +877,7 @@ var SocialBranch = {
     if (action === 'post' && !caption && !(SocialBranch._draftMedia || []).length) { UI.toast('Add a caption or media', 'error'); return; }
 
     var post = SocialBranch._editingPost || {};
+    var mate = post.id && post.status === 'scheduled' ? SocialBranch._mate(post) : null;
     post.id = post.id || ('sbp_' + Date.now() + '_' + Math.random().toString(36).slice(2,8));
     post.caption = caption;
     post.media = (SocialBranch._draftMedia || []).slice();
@@ -894,13 +895,14 @@ var SocialBranch = {
     }
 
     SocialBranch._upsertPost(post);
+    var moved = mate && post.status === 'scheduled' && SocialBranch._minute(mate) !== SocialBranch._minute(post) && SocialBranch._moveMate(mate, post.scheduledAt);
     SocialBranch._editingPost = null;
     SocialBranch._draftMedia = [];
 
     if (post.status === 'posting') {
       SocialBranch._publishNow(post);
     } else {
-      UI.toast(post.status === 'scheduled' ? 'Scheduled.' : 'Draft saved.');
+      UI.toast(post.status === 'scheduled' ? (moved ? 'Scheduled. Both posts moved together.' : 'Scheduled.') : 'Draft saved.');
       SocialBranch._goTab(post.status === 'scheduled' ? 'calendar' : (post.status === 'draft' ? 'drafts' : 'dashboard'));
     }
   },
@@ -916,7 +918,31 @@ var SocialBranch = {
     if (!p) return;
     SocialBranch._editingPost = Object.assign({}, p);
     SocialBranch._draftMedia = (p.media || []).slice();
+    if (SocialBranch._isGoogleOnly(p)) SocialBranch._previewNet = 'gmb';
+    else if (SocialBranch._previewNet === 'gmb' && (p.networks || []).indexOf('gmb') < 0) SocialBranch._previewNet = 'instagram';
     SocialBranch._goTab('compose');
+  },
+  // Switch between the two halves of a pair; ask first if there are changes that were not saved.
+  _composeChanged: function() {
+    var p = SocialBranch._editingPost, c = document.getElementById('sb-caption'), w = document.getElementById('sb-schedule');
+    if (!p || !c) return false;
+    var on = Array.prototype.map.call(document.querySelectorAll('#sb-networks input[type="checkbox"]:checked'), function(i) { return i.value; }).sort().join();
+    return c.value !== String(p.caption || '').replace(/\r\n?/g, '\n') || (!!w && w.value !== (p.scheduledAt ? SocialBranch._localInput(p.scheduledAt) : ''))
+      || (SocialBranch._draftMedia || []).join() !== (p.media || []).join() || on !== (p.networks || []).slice().sort().join();
+  },
+  _switchMate: function(id) {
+    if (SocialBranch._composeChanged() && !confirm('Your changes to this post are not saved. Switch anyway and lose them?')) return;
+    SocialBranch._editPost(id);
+  },
+  _mateSwitch: function(draft) {
+    var m = draft.id ? SocialBranch._mate(draft) : null;
+    if (!m) return '';
+    var g = SocialBranch._isGoogleOnly(draft), other = g ? m : draft;
+    var names = (other.networks || []).map(function(id) { var n = SocialBranch.NETWORKS.find(function(x) { return x.id === id; }); return n ? n.name : id; }).join(' + ');
+    var btn = function(p, on, t) { return '<button type="button"' + (on ? ' aria-pressed="true"' : ' aria-pressed="false" onclick="SocialBranch._switchMate(\'' + p.id + '\')"') + ' style="flex:1;padding:10px 12px;border:none;font-size:14px;font-weight:700;cursor:' + (on ? 'default' : 'pointer') + ';background:' + (on ? 'var(--green-dark)' : 'var(--white)') + ';color:' + (on ? '#fff' : 'var(--text)') + ';">' + t + '</button>'; };
+    return '<div style="margin-bottom:16px;"><div id="sb-mate" style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;">'
+      + btn(other, !g, UI.esc(names)) + btn(g ? draft : m, g, 'Google') + '</div>'
+      + '<div style="font-size:12px;color:var(--text-light);margin-top:6px;">These go out together. Change the time on one and the other moves too.</div></div>';
   },
 
   // ─────────────────────────────────────────────────────────
@@ -1074,18 +1100,46 @@ var SocialBranch = {
   _NET_SHORT: { gmb: 'G', facebook: 'FB', instagram: 'IG', youtube: 'YT', linkedin: 'IN', tiktok: 'TT', x: 'X' },
   // Calendar day in LOCAL time. toISOString() put evening posts on the next day.
   _dayKey: function(d) { return SocialBranch._localInput(d).slice(0, 10); },
-  _calTile: function(p) {
+  // v1289: a Google-only photo set for the same minute as a Facebook/Instagram post is the same content.
+  // The calendar shows the two as one tile; opening it gives a switch between them, and they move together.
+  _isGoogleOnly: function(p) { return (p.networks || []).join() === 'gmb'; },
+  _minute: function(p) { var w = p.scheduledAt || p.postedAt; return w ? Math.floor(+new Date(w) / 60000) : 0; },
+  _mate: function(p, posts) {
+    var t = SocialBranch._minute(p), g = SocialBranch._isGoogleOnly(p);
+    if (!t || !(p.networks || []).length) return null;
+    var same = (posts || SocialBranch._getPosts()).filter(function(x) {
+      return (x.networks || []).length && /^(scheduled|posting|posted|failed)$/.test(x.status) && SocialBranch._minute(x) === t;
+    });
+    var gs = same.filter(SocialBranch._isGoogleOnly), os = same.filter(function(x) { return x.networks.indexOf('gmb') < 0; });
+    if (gs.length !== 1 || os.length !== 1) return null;   // only when it is clear which two belong together
+    return g ? (gs[0].id === p.id ? os[0] : null) : (os[0].id === p.id ? gs[0] : null);
+  },
+  // List of { p, g }: g is the Google half, when there is one.
+  _pairUp: function(list) {
+    return list.map(function(p) {
+      var m = SocialBranch._mate(p, list);
+      return m && SocialBranch._isGoogleOnly(p) ? null : { p: p, g: m };
+    }).filter(Boolean);
+  },
+  _moveMate: function(mate, iso) {
+    if (!mate || mate.status !== 'scheduled' || !iso) return false;
+    SocialBranch._upsertPost(Object.assign({}, mate, { scheduledAt: iso }));
+    return true;
+  },
+  _calTile: function(pair) {
+    var p = pair.p, g = pair.g, both = g ? [p, g] : [p];
     var when = p.scheduledAt || p.postedAt, m = (p.media || [])[0], th = '';
     if (m && /^https?:|^data:(image|video)/.test(m)) {
       th = SocialBranch._detectMediaType(m) === 'video'
         ? '<video class="th" src="' + UI.esc(SocialBranch._vidSrc(m)) + '" muted playsinline preload="metadata"></video>'
         : '<img class="th" src="' + UI.esc(m) + '" alt="" loading="lazy" draggable="false">';
     }
-    var nets = (p.networks || []).map(function(id) {
+    var nets = (p.networks || []).concat(g ? g.networks : []).map(function(id) {
       var n = SocialBranch.NETWORKS.find(function(x) { return x.id === id; });
       return n ? '<b title="' + n.name + '" style="background:' + (id === 'gmb' ? '#8a5a12' : n.color) + '">' + SocialBranch._NET_SHORT[id] + '</b>' : '';
     }).join('');
-    var st = p.status === 'posted' ? '<div class="st" style="color:#166534">Posted</div>' : (p.status === 'failed' ? '<div class="st" style="color:#991b1b">Failed</div>' : '');
+    var has = function(s) { return both.some(function(x) { return x.status === s; }); };
+    var st = has('failed') ? '<div class="st" style="color:#991b1b">' + (g && g.status === 'failed' && p.status !== 'failed' ? 'Google failed' : 'Failed') + '</div>' : (both.every(function(x) { return x.status === 'posted'; }) ? '<div class="st" style="color:#166534">Posted</div>' : '');
     return '<div class="sb-ct"' + (p.status === 'scheduled' ? ' data-post-id="' + UI.esc(p.id) + '"' : '') + ' onclick="SocialBranch._editPost(\'' + p.id + '\')" title="' + UI.esc((p.caption || '').slice(0, 120)) + '">'
       + th + '<div class="bd"><div class="tm">' + new Date(when).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</div>'
       + '<div class="nt">' + nets + '</div>' + st + '<div class="cp">' + UI.esc((p.caption || '(no caption)').slice(0, 60)) + '</div></div></div>';
@@ -1142,8 +1196,8 @@ var SocialBranch = {
         return when && SocialBranch._dayKey(new Date(when)) === key;
       }).sort(function(a, b) { return new Date(a.scheduledAt || a.postedAt) - new Date(b.scheduledAt || b.postedAt); });
     }
-    function renderDayCellContent(dayPosts) {
-      var max = view === 'week' ? 20 : 3;
+    function renderDayCellContent(list) {
+      var max = view === 'week' ? 20 : 3, dayPosts = SocialBranch._pairUp(list);
       var out = dayPosts.slice(0, max).map(SocialBranch._calTile).join('');
       if (dayPosts.length > max) out += '<div style="font-size:11px;color:var(--text-light);">+' + (dayPosts.length - max) + ' more</div>';
       return out;
@@ -1193,14 +1247,15 @@ var SocialBranch = {
       var dayDate = new Date(now.getTime() + SocialBranch._calOffset * 86400000);
       var title = dayDate.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
       html += '<h3 style="margin:0 0 10px;font-size:18px;">' + title + '</h3>';
-      var dp = dayPostsFor(dayDate);
+      var dp = SocialBranch._pairUp(dayPostsFor(dayDate));
       if (dp.length === 0) {
         html += '<div style="padding:40px;text-align:center;color:var(--text-light);font-size:14px;">No posts scheduled or published on this day.</div>';
       } else {
-        dp.forEach(function(p) {
+        dp.forEach(function(pair) {
+          var p = pair.p, g = pair.g;
           var t = p.scheduledAt || p.postedAt;
           var timeLabel = t ? new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : '';
-          var nets = (p.networks || []).map(function(nId) {
+          var nets = (p.networks || []).concat(g ? g.networks : []).map(function(nId) {
             var n = SocialBranch.NETWORKS.find(function(x){ return x.id === nId; });
             return n ? '<span title="' + n.name + '" style="color:' + n.color + ';margin-right:6px;">' + SocialBranch._netIcon(n.icon, 14) + '</span>' : '';
           }).join('');
@@ -1210,7 +1265,7 @@ var SocialBranch = {
             +     '<div style="margin-bottom:4px;">' + nets + '</div>'
             +     '<div style="font-size:13px;">' + UI.esc((p.caption || '(no caption)').substring(0, 200)) + '</div>'
             +   '</div>'
-            +   SocialBranch._statusBadge(p.status)
+            +   SocialBranch._statusBadge(g && g.status === 'failed' ? 'failed' : p.status)
             + '</div>';
         });
       }
@@ -1753,6 +1808,7 @@ var SocialBranch = {
         var posts = SocialBranch._getPosts();
         var p = posts.find(function(x){ return x.id === pid; });
         if (!p) return;
+        var mate = p.status === 'scheduled' ? SocialBranch._mate(p, posts) : null;
         var nd = new Date(newDay + 'T00:00:00');
         if (p.status === 'scheduled' && p.scheduledAt) {
           // Preserve existing time-of-day when rescheduling
@@ -1765,6 +1821,7 @@ var SocialBranch = {
         p.scheduledAt = nd.toISOString();
         p.status = 'scheduled';
         SocialBranch._upsertPost(p);
+        SocialBranch._moveMate(mate, p.scheduledAt);
         UI.toast('Scheduled for ' + nd.toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ' at ' + nd.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}));
         loadPage('socialbranch');
       });
@@ -2315,9 +2372,11 @@ var SocialBranch = {
     if (!v) return;
     var d = new Date(v);
     if (isNaN(d.getTime())) { UI.toast('Invalid date.', 'error'); return; }
+    var mate = p.status === 'scheduled' ? SocialBranch._mate(p) : null;
     p.scheduledAt = d.toISOString();
     p.status = 'scheduled';
     SocialBranch._upsertPost(p);
+    SocialBranch._moveMate(mate, p.scheduledAt);
     UI.toast('Rescheduled for ' + d.toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}));
     loadPage('socialbranch');
   },
