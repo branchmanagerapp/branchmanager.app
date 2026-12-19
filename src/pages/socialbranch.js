@@ -109,6 +109,7 @@ var SocialBranch = {
     var tabs = [
       { id:'calendar',  label:'Calendar',   icon:'calendar' },
       { id:'dashboard', label:'Dashboard',  icon:'layout-dashboard' },
+      { id:'emails',    label:'Customer Emails', icon:'mail' },
       { id:'compose',   label:'Compose',    icon:'pencil' },
       { id:'bulk',      label:'Bulk',       icon:'upload' },
       { id:'library',   label:'Media',      icon:'camera' },
@@ -122,7 +123,7 @@ var SocialBranch = {
       { id:'leads',     label:'Lead Sources', icon:'pie-chart' }
     ];
     // v1238: thinned (Doug: "I don't even like the whole marketing tab") — 4 tabs you use, the rest under More.
-    var MAIN = ['calendar', 'dashboard', 'accounts', 'reviews', 'leads'];
+    var MAIN = ['calendar', 'dashboard', 'emails', 'accounts', 'reviews', 'leads'];
     var more = tabs.filter(function(t) { return MAIN.indexOf(t.id) < 0; });
     html += '<div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:18px;overflow-x:auto;white-space:nowrap;align-items:center;">';
     tabs.filter(function(t) { return MAIN.indexOf(t.id) >= 0; }).forEach(function(t) {
@@ -148,6 +149,7 @@ var SocialBranch = {
       case 'reviews':   html += (typeof ReviewsPage     !== 'undefined' ? ReviewsPage.render()     : '<div style="padding:40px;text-align:center;color:var(--text-light);">Reviews module unavailable.</div>')
                               + (typeof ReviewTools     !== 'undefined' ? ReviewTools.render()     : ''); break;
       case 'referrals': html += (typeof Referrals       !== 'undefined' ? Referrals.render()       : '<div style="padding:40px;text-align:center;color:var(--text-light);">Referrals module unavailable.</div>'); break;
+      case 'emails':    html += (typeof MarketingPage   !== 'undefined' ? MarketingPage.renderDraftsToReview() : '<div style="padding:40px;text-align:center;color:var(--text-light);">Customer emails unavailable.</div>'); break;
       case 'leads':     html += (typeof MarketingPage   !== 'undefined' ? MarketingPage.render()   : '<div style="padding:40px;text-align:center;color:var(--text-light);">Lead-source analytics unavailable.</div>'); break;
       default:          html += self._renderDashboard();
     }

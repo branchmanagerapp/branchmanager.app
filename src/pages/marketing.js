@@ -422,7 +422,6 @@ var MarketingPage = (function() {
   // Website-Analytics tab, so we no longer duplicate either of those here.
   function render() {
     var html = '<div style="max-width:1200px;margin:0 auto;padding:8px;">'
-      + renderDraftsToReview()
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">'
       + renderLeadSources()
       + renderTagSources()
@@ -494,8 +493,8 @@ var MarketingPage = (function() {
     var html = '<div id="mkt-drafts-section" style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
       +   '<div>'
-      +     '<h3 style="margin:0;font-size:16px;display:flex;align-items:center;gap:8px;">📋 Drafts to Review <span id="mkt-drafts-count" style="font-size:11px;font-weight:700;background:#fff3e0;color:#7e2d10;padding:2px 8px;border-radius:10px;">…</span></h3>'
-      +     '<div style="font-size:12px;color:var(--text-light);margin-top:3px;">Customer emails the automation has staged. Approve = sends now. Reject = won\'t send. Nothing fires without your click.</div>'
+      +     '<h3 style="margin:0;font-size:16px;display:flex;align-items:center;gap:8px;">📋 Customer Emails <span id="mkt-drafts-count" style="font-size:11px;font-weight:700;background:#fff3e0;color:#7e2d10;padding:2px 8px;border-radius:10px;">…</span></h3>'
+      +     '<div style="font-size:12px;color:var(--text-light);margin-top:3px;">Customer emails the automation has staged. Nothing goes out until you press Send and confirm.</div>'
       +   '</div>'
       +   '<div style="display:flex;gap:8px;">'
       +     '<button id="mkt-drafts-refresh" onclick="MarketingPage.loadDrafts()" style="background:none;border:1px solid var(--border);padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;">↻ Refresh</button>'
@@ -566,7 +565,7 @@ var MarketingPage = (function() {
           +     '</details>'
           +   '</div>'
           +   '<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">'
-          +     '<button onclick="MarketingPage.approveDraft(\'' + d.id + '\')" style="background:var(--green-dark);color:#fff;border:none;padding:6px 12px;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">✅ Send</button>'
+          +     '<button onclick="MarketingPage.confirmSend(\'' + d.id + '\')" style="background:var(--green-dark);color:#fff;border:none;padding:6px 12px;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">✅ Send</button>'
           +     '<button onclick="MarketingPage.rejectDraft(\'' + d.id + '\')" style="background:#fff;color:#c62828;border:1px solid #ef9a9a;padding:6px 12px;border-radius:5px;font-size:12px;cursor:pointer;white-space:nowrap;">✕ Reject</button>'
           +   '</div>'
           + '</div>'
@@ -621,6 +620,16 @@ var MarketingPage = (function() {
     });
   }
 
+  // One email: name the person and address before it goes out. (Record-page banners
+  // have their own preview step and call approveDraft directly.)
+  function confirmSend(id) {
+    var d = (_draftsCache || []).find(function(x) { return x.id === id; });
+    if (!d) { UI.toast('Draft not found', 'error'); return; }
+    UI.confirm('Send this email to <b>' + UI.esc(d.client_name || 'this customer') + '</b> at ' + UI.esc(d.to_email || '(no address)') + '?<br><br>Subject: ' + UI.esc(d.subject || '(no subject)'), function() {
+      approveDraft(id, d);
+    });
+  }
+
   function rejectDraft(id) {
     UI.confirm('Reject this draft? It won\'t send and the trigger won\'t re-stage it.', function() {
       var sb = SupabaseDB.client;
@@ -633,11 +642,19 @@ var MarketingPage = (function() {
 
   function approveAllDrafts() {
     if (!_draftsCache || _draftsCache.length === 0) return;
-    UI.confirm('Send all ' + _draftsCache.length + ' pending drafts? Each goes through send-email individually.', function() {
-      var ids = _draftsCache.map(function(d){ return d.id; });
-      ids.forEach(function(id, i) {
+    var list = _draftsCache.slice(), people = {}, same = {}, repeats = 0;
+    list.forEach(function(d) {
+      var to = String(d.to_email || '').trim().toLowerCase(), k = to + '|' + (d.subject || '');
+      people[to] = 1;
+      if (same[k]) repeats++;
+      same[k] = 1;
+    });
+    var n = Object.keys(people).length;
+    UI.confirm('Are you sure? This sends <b>' + list.length + ' email' + (list.length === 1 ? '' : 's') + ' to ' + n + ' customer address' + (n === 1 ? '' : 'es') + '</b> right now. It can\'t be undone.'
+      + (repeats ? '<br><br><b style="color:#c62828;">' + repeats + (repeats === 1 ? ' is a repeat' : ' are repeats') + ': same address, same subject.</b> Cancel and reject the extras first.' : ''), function() {
+      list.forEach(function(d, i) {
         // Stagger by 250ms so we don't burst Resend
-        setTimeout(function(){ approveDraft(id); }, i * 250);
+        setTimeout(function(){ approveDraft(d.id, d); }, i * 250);
       });
     });
   }
@@ -650,7 +667,9 @@ var MarketingPage = (function() {
     tagSource: tagSource,
     toggleTagShowMore: toggleTagShowMore,
     loadDrafts: loadDrafts,
+    renderDraftsToReview: renderDraftsToReview,
     approveDraft: approveDraft,
+    confirmSend: confirmSend,
     rejectDraft: rejectDraft,
     approveAllDrafts: approveAllDrafts
     // v655: setAnalyticsRange removed — AnalyticsWidget.setRange handles it now

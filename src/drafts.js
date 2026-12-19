@@ -213,7 +213,7 @@
           var ctx = banner && banner._ctx;
           setTimeout(function(){ if (ctx) renderPendingBanner(ctx.recordType, ctx.recordId); else if (banner) banner.remove(); }, 1500);
         } else {
-          UI.toast('Approve unavailable — use Marketing > Drafts to Review', 'error');
+          UI.toast('Approve unavailable — use Marketing > Customer Emails', 'error');
         }
       }
     });
