@@ -60,6 +60,7 @@ var VideoEdit = {
     + '#ve .h{position:absolute;top:-2px;bottom:-2px;width:22px;background:#ffc93c;display:none;align-items:center;justify-content:center;cursor:ew-resize;touch-action:none;color:#14181a;font-weight:800}#ve .h.l{left:-2px;border-radius:8px 0 0 8px}#ve .h.r{right:-2px;border-radius:0 8px 8px 0}#ve .c.sel .h{display:flex}#ve .h:after{content:"";width:3px;height:26px;border-radius:2px;background:#14181a}'
     + '#ve .ph{position:absolute;top:-16px;bottom:-8px;width:2px;background:#fff;z-index:6;pointer-events:none}#ve .ph:before{content:"";position:absolute;top:-4px;left:-6px;width:14px;height:14px;border-radius:50%;background:#fff}'
     + '#ve .tip{text-align:center;font-size:13px;color:#c3ccd0;padding:0 14px 12px;flex:none}#ve .busy{position:absolute;inset:0;background:rgba(10,13,14,.92);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:16px;text-align:center;padding:20px}#ve .busy progress{width:min(320px,80vw);height:12px}'
+    + '@media(hover:none){#ve .kb{display:none}}'
     + '@media(max-width:600px){#ve button{padding:9px 10px;font-size:13px}#ve .tl{padding-left:20px;padding-right:20px}}',
 
   open: function(opts) {
@@ -72,13 +73,14 @@ var VideoEdit = {
       + '<div class="stage"></div>'
       + '<div class="tools"><button data-a="play">Play</button><span class="time" aria-live="off"></span><button data-a="split">Split here</button><button data-a="left" aria-label="Move clip earlier">\u2190 Move</button><button data-a="right" aria-label="Move clip later">Move \u2192</button><button data-a="mute">Mute clip</button><button data-a="del">Delete clip</button><button data-a="add">+ Add clip</button><button data-a="undo">Undo</button><button data-a="out" aria-label="Zoom out">\u2212</button><button data-a="zin" aria-label="Zoom in">+</button></div>'
       + '<div class="tl"><div class="row"></div></div>'
-      + '<div class="tip">Tap a clip, then drag its yellow ends to make it longer or shorter.</div>'
+      + '<div class="tip">Tap a clip, then drag its yellow ends to make it longer or shorter.<span class="kb"><br><b>Space</b> plays and stops. <b>\u2191 \u2193</b> move between clips. <b>\u2190 \u2192</b> nudge. <b>Delete</b> removes a clip.</span></div>'
       + '<input type="file" accept="video/*" multiple hidden>';
     document.body.appendChild(el);
     var s = VideoEdit._s = { el: el, clips: [], media: {}, sel: 0, t: 0, pps: 40, undo: [], playing: false, onSave: opts.onSave, dirty: false, prevFocus: document.activeElement };
     el.addEventListener('click', VideoEdit._click);
     el.addEventListener('pointerdown', VideoEdit._down);
-    el.addEventListener('keydown', VideoEdit._key);
+    document.addEventListener('keydown', VideoEdit._key, true);   // on the page, not the editor: redrawing a clip drops focus
+    document.addEventListener('keyup', VideoEdit._keyUp, true);
     el.querySelector('input').onchange = function(e) { VideoEdit._addFiles(e.target.files); e.target.value = ''; };
     VideoEdit._busy('Loading clips\u2026');
     var loads = opts.clips.map(function(c) { return VideoEdit._load(c.src, c.file).then(function(m) { return { src: c.src, in: Math.min(c.in || 0, Math.max(0, m.dur - VideoEdit.MIN)), out: Math.min(c.out || m.dur, m.dur), mute: !!c.mute }; }, function() { return null; }); });
@@ -199,12 +201,16 @@ var VideoEdit = {
           start(s.clips[i].in);
         } else {
           s.t = VideoEdit.total(s.clips.slice(0, i)) + Math.max(0, v.currentTime - c.in);
-          s.el.querySelector('.ph').style.left = (s.t * s.pps) + 'px'; VideoEdit._ui();
+          s.el.querySelector('.ph').style.left = (s.t * s.pps) + 'px'; VideoEdit._ui(); VideoEdit._follow(); VideoEdit._reveal();
         }
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick); VideoEdit._ui();
+  },
+  _follow: function() {
+    var s = VideoEdit._s, i = VideoEdit.locate(s.clips, s.t).i; if (i === s.sel) return;
+    s.sel = i; s.el.querySelectorAll('.c').forEach(function(d, n) { d.classList.toggle('sel', n === i); }); VideoEdit._ui();
   },
   _pause: function() { var s = VideoEdit._s; s.playing = false; Object.keys(s.media).forEach(function(k) { s.media[k].v.pause(); }); VideoEdit._ui(); },
 
@@ -270,16 +276,42 @@ var VideoEdit = {
     document.addEventListener('pointermove', drag); document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', cancel);
   },
 
+  // Space buttons are pressed on key-up, so that has to be stopped too.
+  _keyUp: function(e) { if (VideoEdit._s && e.key === ' ') { e.preventDefault(); e.stopPropagation(); } },
+
+  // Up / Down: jump to the start of the clip before / after. Keeps playing if it was playing.
+  _jump: function(by) {
+    var s = VideoEdit._s, was = s.playing, here = VideoEdit.locate(s.clips, s.t).i, to = Math.max(0, Math.min(s.clips.length - 1, here + by));
+    if (was) VideoEdit._pause();
+    s.sel = to; VideoEdit._draw(); VideoEdit._seek(VideoEdit.total(s.clips.slice(0, to)) + .001); VideoEdit._reveal();
+    if (was) VideoEdit._play();
+  },
+  _reveal: function() {
+    var s = VideoEdit._s, tl = s.el.querySelector('.tl'), x = s.el.querySelector('.row').offsetLeft + s.t * s.pps;
+    if (x < tl.scrollLeft + 30 || x > tl.scrollLeft + tl.clientWidth - 60) tl.scrollLeft = x - 80;
+  },
+
   _key: function(e) {
-    var s = VideoEdit._s, h = e.target.dataset && e.target.dataset.h, c = e.target.closest('.c'), k = e.key;
-    if (s.el.querySelector('.busy')) { if (k === 'Tab') e.preventDefault(); return; }
+    var s = VideoEdit._s; if (!s) return;
+    var t = e.target, inside = t && t.closest && s.el.contains(t), h = inside && t.dataset.h, c = inside && t.closest('.c'), k = e.key, cmd = e.metaKey || e.ctrlKey;
+    e.stopPropagation();                                   // the app's own shortcuts stay off while editing
+    if (s.el.querySelector('.busy')) { if (k === 'Tab' || k === ' ') e.preventDefault(); return; }
+    var press = function(a) { var b = s.el.querySelector('[data-a=' + a + ']'); if (!b.disabled) b.click(); };
+    if (cmd && !e.shiftKey && k.toLowerCase() === 'z') { e.preventDefault(); return press('undo'); }
+    if (cmd || e.altKey) return;
     if (k === 'Escape') { e.preventDefault(); return VideoEdit.close(); }
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) VideoEdit._play(); return; }
+    if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); return VideoEdit._jump(k === 'ArrowUp' ? -1 : 1); }
+    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); if (!e.repeat) press('del'); return; }
     if (h && (k === 'ArrowLeft' || k === 'ArrowRight')) {
-      e.preventDefault(); var i = +c.dataset.i;
+      e.preventDefault(); VideoEdit._pause(); var i = +c.dataset.i;
       VideoEdit._change(s.clips.map(function(x, n) { return n === i ? VideoEdit.trim(x, h, k === 'ArrowLeft' ? -.1 : .1, s.media[x.src].dur) : x; }));
       VideoEdit._draw(); s.el.querySelectorAll('.c')[i].querySelector('[data-h=' + h + ']').focus(); return;
     }
-    if (c && !h && (k === 'Enter' || k === ' ')) { e.preventDefault(); s.sel = +c.dataset.i; VideoEdit._draw(); VideoEdit._seek(VideoEdit.total(s.clips.slice(0, s.sel))); s.el.querySelectorAll('.c')[s.sel].focus(); return; }
+    if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      e.preventDefault(); VideoEdit._pause(); VideoEdit._seek(s.t + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : .1)); VideoEdit._follow(); VideoEdit._reveal(); return;
+    }
+    if (c && !h && k === 'Enter') { e.preventDefault(); s.sel = +c.dataset.i; VideoEdit._draw(); VideoEdit._seek(VideoEdit.total(s.clips.slice(0, s.sel))); s.el.querySelectorAll('.c')[s.sel].focus(); return; }
     if (k === 'Tab') {
       var f = Array.prototype.filter.call(s.el.querySelectorAll('button:not(:disabled),.c,.c.sel .h'), function(x) { return x.offsetParent; }), a = document.activeElement;
       if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
@@ -304,6 +336,7 @@ var VideoEdit = {
   },
   _destroy: function() {
     var s = VideoEdit._s; if (!s) return; VideoEdit._s = null; s.playing = false;
+    document.removeEventListener('keydown', VideoEdit._key, true); document.removeEventListener('keyup', VideoEdit._keyUp, true);
     Object.keys(s.media).forEach(function(k) { var v = s.media[k].v; v.pause(); v.removeAttribute('src'); v.load(); if (/^blob:/.test(k)) URL.revokeObjectURL(k); });
     s.el.remove(); if (s.prevFocus && s.prevFocus.focus) s.prevFocus.focus();
   },
