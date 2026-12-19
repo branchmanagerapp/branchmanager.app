@@ -8,7 +8,7 @@
 // what's bundled here, we unregister all SWs, blow away all caches, and reload.
 // This breaks the iOS "stale SW holds cached SW" deadlock permanently.
 (function() {
-  var BUNDLED_VERSION = 1282; // bump with every deploy (must match version.json)
+  var BUNDLED_VERSION = 1283; // bump with every deploy (must match version.json)
   window.BUNDLED_VERSION = BUNDLED_VERSION;
   try { localStorage.setItem('bm-last-bundled-version', String(BUNDLED_VERSION)); } catch(e){}
 
@@ -1685,7 +1685,7 @@ window.BMUI = {
   } catch(e){}
 })();
 </script>
-<script defer src="dist/bm.bundle.v1282.min.js"></script>
+<script defer src="dist/bm.bundle.v1283.min.js"></script>
 
 
 
@@ -2557,6 +2557,8 @@ function loadPage(page, opts) {
   if (page === 'marketing') {
     if (typeof SocialBranch !== 'undefined') SocialBranch._tab = 'leads';
     page = 'socialbranch';
+  } else if (page === 'socialbranch' && window._currentPage && window._currentPage !== 'socialbranch' && typeof SocialBranch !== 'undefined') {
+    SocialBranch._tab = 'calendar';   // coming back to Marketing always opens the calendar
   }
   // v1113 SECURITY: page authorization enforced HERE — loadPage is the single
   // funnel every route passes through (sidebar, mobile nav, search, ⌘K, number

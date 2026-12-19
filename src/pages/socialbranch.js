@@ -28,7 +28,7 @@ var SocialBranch = {
     } catch (e) {}
     return '';
   },
-  _tab: 'dashboard',
+  _tab: 'calendar',   // v1283: Marketing opens on the calendar (Doug, Dec 19 2026)
   STATUS: { DRAFT: 'draft', SCHEDULED: 'scheduled', POSTING: 'posting', POSTED: 'posted', FAILED: 'failed' },
   // accepts: 'image' | 'video' | 'both'. icon = Lucide icon name rendered via <i data-lucide="...">.
   NETWORKS: [
@@ -95,22 +95,22 @@ var SocialBranch = {
         });
       }
     }
-    var tab = self._tab || 'dashboard';
+    var tab = self._tab || 'calendar';
     var html = '';
 
     // Header
     html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">'
       +   '<div><h2 style="margin:0;font-size:24px;font-weight:800;">Marketing</h2>'
       +   '<div style="font-size:13px;color:var(--text-light);margin-top:2px;">Lead sources, social, reviews, campaigns — all in one place</div></div>'
-      +   '<button onclick="SocialBranch._goTab(\'compose\')" class="btn btn-primary" style="font-size:14px;">New Post</button>'
+      +   '<button onclick="SocialBranch._newPost()" class="btn btn-primary" style="font-size:14px;">New Post</button>'
       + '</div>';
 
     // Tabs
     var tabs = [
+      { id:'calendar',  label:'Calendar',   icon:'calendar' },
       { id:'dashboard', label:'Dashboard',  icon:'layout-dashboard' },
       { id:'compose',   label:'Compose',    icon:'pencil' },
       { id:'bulk',      label:'Bulk',       icon:'upload' },
-      { id:'calendar',  label:'Calendar',   icon:'calendar' },
       { id:'library',   label:'Media',      icon:'camera' },
       { id:'accounts',  label:'Accounts',   icon:'link' },
       { id:'analytics', label:'Analytics',  icon:'bar-chart-3' },
@@ -122,7 +122,7 @@ var SocialBranch = {
       { id:'leads',     label:'Lead Sources', icon:'pie-chart' }
     ];
     // v1238: thinned (Doug: "I don't even like the whole marketing tab") — 4 tabs you use, the rest under More.
-    var MAIN = ['dashboard', 'accounts', 'reviews', 'leads'];
+    var MAIN = ['calendar', 'dashboard', 'accounts', 'reviews', 'leads'];
     var more = tabs.filter(function(t) { return MAIN.indexOf(t.id) < 0; });
     html += '<div style="display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:18px;overflow-x:auto;white-space:nowrap;align-items:center;">';
     tabs.filter(function(t) { return MAIN.indexOf(t.id) >= 0; }).forEach(function(t) {
@@ -159,6 +159,13 @@ var SocialBranch = {
     }, 80);
 
     return html;
+  },
+
+  // Always a blank post. Without this, New Post reopened whatever post was last clicked on the calendar.
+  _newPost: function() {
+    SocialBranch._editingPost = null;
+    SocialBranch._draftMedia = [];
+    SocialBranch._goTab('compose');
   },
 
   _goTab: function(id) {
@@ -825,14 +832,14 @@ var SocialBranch = {
       SocialBranch._publishNow(post);
     } else {
       UI.toast(post.status === 'scheduled' ? 'Scheduled.' : 'Draft saved.');
-      SocialBranch._goTab('dashboard');
+      SocialBranch._goTab(post.status === 'scheduled' ? 'calendar' : 'dashboard');
     }
   },
 
   _clearDraft: function() {
     SocialBranch._editingPost = null;
     SocialBranch._draftMedia = [];
-    SocialBranch._goTab('dashboard');
+    SocialBranch._goTab('calendar');
   },
 
   _editPost: function(id) {
@@ -987,9 +994,47 @@ var SocialBranch = {
   _calView: 'month',   // 'month' | 'week' | 'day'
   _calOffset: 0,       // months (if month view), weeks (if week), days (if day)
 
+  _CAL_CSS: '<style>.sb-cal7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}'
+    + '.sb-ct{border:1px solid var(--border);border-radius:6px;background:var(--white);margin-bottom:4px;overflow:hidden;cursor:pointer}'
+    + '.sb-ct .th{display:block;width:100%;height:64px;object-fit:cover;background:#111;pointer-events:none}'
+    + '.sb-ct .bd{padding:4px 6px}.sb-ct .tm{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap}'
+    + '.sb-ct .nt{display:flex;gap:3px;flex-wrap:wrap;margin:3px 0}.sb-ct .nt b{font-size:10px;line-height:1;color:#fff;border-radius:4px;padding:3px 5px}'
+    + '.sb-ct .cp{font-size:11px;color:var(--text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.sb-ct .st{font-size:10px;font-weight:700}'
+    + '@media(max-width:700px){.sb-cal7{gap:2px}.sb-cal7 [data-day-key]{padding:3px !important}.sb-ct .th{height:38px}.sb-ct .bd{padding:2px 3px}.sb-ct .tm{font-size:10px;line-height:1.15;white-space:normal}.sb-ct .cp{display:none}.sb-ct .nt{gap:2px}.sb-ct .nt b{font-size:9px;padding:2px 3px}}</style>',
+  _NET_SHORT: { gmb: 'G', facebook: 'FB', instagram: 'IG', youtube: 'YT', linkedin: 'IN', tiktok: 'TT', x: 'X' },
+  // Calendar day in LOCAL time. toISOString() put evening posts on the next day.
+  _dayKey: function(d) { return SocialBranch._localInput(d).slice(0, 10); },
+  _calTile: function(p) {
+    var when = p.scheduledAt || p.postedAt, m = (p.media || [])[0], th = '';
+    if (m && /^https?:|^data:(image|video)/.test(m)) {
+      th = SocialBranch._detectMediaType(m) === 'video'
+        ? '<video class="th" src="' + UI.esc(SocialBranch._vidSrc(m)) + '" muted playsinline preload="metadata"></video>'
+        : '<img class="th" src="' + UI.esc(m) + '" alt="" loading="lazy" draggable="false">';
+    }
+    var nets = (p.networks || []).map(function(id) {
+      var n = SocialBranch.NETWORKS.find(function(x) { return x.id === id; });
+      return n ? '<b title="' + n.name + '" style="background:' + (id === 'gmb' ? '#8a5a12' : n.color) + '">' + SocialBranch._NET_SHORT[id] + '</b>' : '';
+    }).join('');
+    var st = p.status === 'posted' ? '<div class="st" style="color:#166534">Posted</div>' : (p.status === 'failed' ? '<div class="st" style="color:#991b1b">Failed</div>' : '');
+    return '<div class="sb-ct"' + (p.status === 'scheduled' ? ' data-post-id="' + UI.esc(p.id) + '"' : '') + ' onclick="SocialBranch._editPost(\'' + p.id + '\')" title="' + UI.esc((p.caption || '').slice(0, 120)) + '">'
+      + th + '<div class="bd"><div class="tm">' + new Date(when).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</div>'
+      + '<div class="nt">' + nets + '</div>' + st + '<div class="cp">' + UI.esc((p.caption || '(no caption)').slice(0, 60)) + '</div></div></div>';
+  },
+  // One line: how far ahead the schedule runs. Red under 2 weeks (Doug wants to be told when content runs low).
+  _aheadHtml: function(posts) {
+    var now = Date.now(), last = 0;
+    posts.forEach(function(p) { var t = p.status === 'scheduled' && p.scheduledAt ? +new Date(p.scheduledAt) : 0; if (t > last) last = t; });
+    var low = last - now < 14 * 86400000;
+    var day = new Date(last).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    var msg = last <= now ? 'Nothing is scheduled. New photos and videos are needed.'
+      : (low ? 'Posts run out ' + day + '. New photos and videos are needed now.' : 'Posts are scheduled through ' + day + '.');
+    return '<div style="border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;background:' + (low ? '#fee2e2;color:#991b1b' : 'var(--green-bg);color:var(--green-dark)') + ';">' + msg + '</div>';
+  },
+
   _renderCalendar: function() {
     var allPosts = SocialBranch._getPosts();
-    var posts = allPosts.filter(function(p) { return p.status === 'scheduled' || p.status === 'posted'; });
+    var posts = allPosts.filter(function(p) { return p.status === 'scheduled' || p.status === 'posted' || p.status === 'failed'; });
     // Unscheduled = drafts + scheduled-with-no-date + SP imports with no date
     var unscheduled = allPosts.filter(function(p) {
       if (p.status === 'draft' || p.status === 'approved') return true;
@@ -1002,41 +1047,9 @@ var SocialBranch = {
 
     // Stacked layout (v382): Unscheduled tray on top + calendar below.
     // Was 2-column (260px | 1fr) — too narrow for the tray, ate calendar width.
-    var html = '<div style="display:flex;flex-direction:column;gap:12px;" class="sb-cal-grid">';
+    var html = '<div style="display:flex;flex-direction:column;gap:12px;" class="sb-cal-grid">' + SocialBranch._CAL_CSS;
 
-    // TOP — Unscheduled tray (draggable chips, horizontal scroll if many)
-    html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:14px;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
-      +   '<h3 style="margin:0;font-size:14px;">Unscheduled (' + unscheduled.length + ')</h3>'
-      +   '<button onclick="SocialBranch._goTab(\'compose\')" style="background:none;border:1px solid var(--border);padding:4px 8px;border-radius:4px;font-size:11px;cursor:pointer;">+ New</button>'
-      + '</div>'
-      + '<p style="font-size:11px;color:var(--text-light);margin:0 0 10px;">Drag any of these onto a date to schedule.</p>'
-      + '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">';
-    if (unscheduled.length === 0) {
-      html += '<div style="padding:20px;text-align:center;color:var(--text-light);font-size:12px;">All caught up — no unscheduled posts.</div>';
-    } else {
-      unscheduled.forEach(function(p) {
-        var nets = (p.networks || []).slice(0, 4).map(function(nId) {
-          var n = SocialBranch.NETWORKS.find(function(x){ return x.id === nId; });
-          return n ? '<span style="color:' + n.color + ';">' + SocialBranch._netIcon(n.icon, 10) + '</span>' : '';
-        }).join('');
-        var caption = UI.esc((p.caption || '(no caption)').substring(0, 90));
-        var thumb = (p.media && p.media[0] && /^https?:|^data:image/.test(p.media[0]))
-          ? '<img src="' + UI.esc(p.media[0]) + '" style="width:34px;height:34px;border-radius:4px;object-fit:cover;flex-shrink:0;">'
-          : '';
-        // Horizontal card (v382): min-width keeps each chip readable in the strip.
-        html += '<div data-post-id="' + UI.esc(p.id) + '" draggable="true" onclick="SocialBranch._editPost(\'' + p.id + '\')" style="display:flex;gap:8px;align-items:flex-start;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;cursor:grab;font-size:12px;line-height:1.3;min-width:220px;max-width:260px;flex-shrink:0;">'
-          + thumb
-          + '<div style="flex:1;min-width:0;">'
-          +   '<div style="display:flex;gap:4px;margin-bottom:2px;">' + nets + '</div>'
-          +   '<div style="overflow:hidden;text-overflow:ellipsis;">' + caption + '</div>'
-          + '</div>'
-          + '</div>';
-      });
-    }
-    html += '</div></div>'; // close horizontal-strip + tray
-
-    // BELOW — calendar proper
+    html += SocialBranch._aheadHtml(posts);
     html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:18px;">';
     html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">';
     html += '<div style="display:flex;align-items:center;gap:8px;">'
@@ -1054,23 +1067,16 @@ var SocialBranch = {
     html += '</div>'; // close toolbar row
 
     function dayPostsFor(dateObj) {
-      var key = dateObj.toISOString().slice(0, 10);
+      var key = SocialBranch._dayKey(dateObj);
       return posts.filter(function(p) {
         var when = p.scheduledAt || p.postedAt;
-        return when && when.slice(0, 10) === key;
-      });
+        return when && SocialBranch._dayKey(new Date(when)) === key;
+      }).sort(function(a, b) { return new Date(a.scheduledAt || a.postedAt) - new Date(b.scheduledAt || b.postedAt); });
     }
     function renderDayCellContent(dayPosts) {
-      var out = '';
-      dayPosts.slice(0, 6).forEach(function(p) {
-        var nets = (p.networks || []).slice(0, 4).map(function(nId) {
-          var n = SocialBranch.NETWORKS.find(function(x){ return x.id === nId; });
-          return n ? '<span style="color:' + n.color + ';">' + SocialBranch._netIcon(n.icon, 10) + '</span>' : '';
-        }).join('');
-        var draggable = p.status === 'scheduled' ? ' data-post-id="' + UI.esc(p.id) + '" style="cursor:grab;' : ' style="cursor:pointer;';
-        out += '<div onclick="SocialBranch._editPost(\'' + p.id + '\')"' + draggable + 'background:var(--bg);border-radius:4px;padding:3px 5px;margin-bottom:2px;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;gap:4px;align-items:center;" title="' + (p.status === 'scheduled' ? 'Drag to reschedule, or click to edit' : 'Click to view') + '">' + nets + '<span>' + UI.esc((p.caption || '').substring(0, 22)) + '</span></div>';
-      });
-      if (dayPosts.length > 6) out += '<div style="font-size:10px;color:var(--text-light);">+' + (dayPosts.length - 6) + ' more</div>';
+      var max = view === 'week' ? 20 : 3;
+      var out = dayPosts.slice(0, max).map(SocialBranch._calTile).join('');
+      if (dayPosts.length > max) out += '<div style="font-size:11px;color:var(--text-light);">+' + (dayPosts.length - max) + ' more</div>';
       return out;
     }
 
@@ -1081,15 +1087,15 @@ var SocialBranch = {
       var startDay = first.getDay();
       var title = first.toLocaleString('en-US', { month:'long', year:'numeric' });
       html += '<h3 style="margin:0 0 10px;font-size:18px;">' + title + '</h3>';
-      html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px;font-weight:700;color:var(--text-light);text-transform:uppercase;margin-bottom:6px;">'
+      html += '<div class="sb-cal7" style="font-size:11px;font-weight:700;color:var(--text-light);text-transform:uppercase;margin-bottom:6px;">'
         + dayNames.map(function(d){ return '<div style="text-align:center;padding:6px 0;">'+d+'</div>'; }).join('')
         + '</div>';
-      html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">';
+      html += '<div class="sb-cal7">';
       for (var i = 0; i < startDay; i++) html += '<div></div>';
       for (var d = 1; d <= daysInMonth; d++) {
         var dayDate = new Date(first.getFullYear(), first.getMonth(), d);
         var isToday = dayDate.toDateString() === now.toDateString();
-        var dayKey = dayDate.toISOString().slice(0,10);
+        var dayKey = SocialBranch._dayKey(dayDate);
         html += '<div data-day-key="' + dayKey + '" style="min-height:80px;padding:6px;border:1px solid ' + (isToday ? 'var(--green-dark)' : 'var(--border)') + ';border-radius:6px;background:' + (isToday ? 'var(--green-bg)' : 'var(--white)') + ';">'
           + '<div style="font-size:11px;font-weight:700;color:' + (isToday ? 'var(--green-dark)' : 'var(--text-light)') + ';margin-bottom:4px;">' + d + '</div>'
           + renderDayCellContent(dayPostsFor(dayDate))
@@ -1103,11 +1109,11 @@ var SocialBranch = {
       var weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 6);
       var title = weekStart.toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ' – ' + weekEnd.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
       html += '<h3 style="margin:0 0 10px;font-size:18px;">Week of ' + title + '</h3>';
-      html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">';
+      html += '<div class="sb-cal7">';
       for (var wd = 0; wd < 7; wd++) {
         var dayDate = new Date(weekStart); dayDate.setDate(weekStart.getDate() + wd);
         var isToday = dayDate.toDateString() === now.toDateString();
-        var dayKey = dayDate.toISOString().slice(0,10);
+        var dayKey = SocialBranch._dayKey(dayDate);
         html += '<div data-day-key="' + dayKey + '" style="min-height:260px;padding:8px;border:1px solid ' + (isToday ? 'var(--green-dark)' : 'var(--border)') + ';border-radius:8px;background:' + (isToday ? 'var(--green-bg)' : 'var(--white)') + ';">'
           + '<div style="font-size:11px;font-weight:700;color:' + (isToday ? 'var(--green-dark)' : 'var(--text-light)') + ';text-transform:uppercase;margin-bottom:4px;">' + dayNames[dayDate.getDay()] + ' ' + dayDate.getDate() + '</div>'
           + renderDayCellContent(dayPostsFor(dayDate))
@@ -1141,6 +1147,39 @@ var SocialBranch = {
       }
     }
     html += '</div>'; // close right column (calendar)
+
+    // BELOW the calendar — Unscheduled tray (draggable chips, horizontal scroll if many)
+    html += '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:14px;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+      +   '<h3 style="margin:0;font-size:14px;">Unscheduled (' + unscheduled.length + ')</h3>'
+      +   '<button onclick="SocialBranch._newPost()" style="background:none;border:1px solid var(--border);padding:4px 8px;border-radius:4px;font-size:11px;cursor:pointer;">+ New</button>'
+      + '</div>'
+      + '<p style="font-size:11px;color:var(--text-light);margin:0 0 10px;">Drag any of these onto a date to schedule.</p>'
+      + '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">';
+    if (unscheduled.length === 0) {
+      html += '<div style="padding:20px;text-align:center;color:var(--text-light);font-size:12px;">All caught up — no unscheduled posts.</div>';
+    } else {
+      unscheduled.forEach(function(p) {
+        var nets = (p.networks || []).slice(0, 4).map(function(nId) {
+          var n = SocialBranch.NETWORKS.find(function(x){ return x.id === nId; });
+          return n ? '<span style="color:' + n.color + ';">' + SocialBranch._netIcon(n.icon, 10) + '</span>' : '';
+        }).join('');
+        var caption = UI.esc((p.caption || '(no caption)').substring(0, 90));
+        var thumb = (p.media && p.media[0] && /^https?:|^data:image/.test(p.media[0]))
+          ? '<img src="' + UI.esc(p.media[0]) + '" style="width:34px;height:34px;border-radius:4px;object-fit:cover;flex-shrink:0;">'
+          : '';
+        // Horizontal card (v382): min-width keeps each chip readable in the strip.
+        html += '<div data-post-id="' + UI.esc(p.id) + '" draggable="true" onclick="SocialBranch._editPost(\'' + p.id + '\')" style="display:flex;gap:8px;align-items:flex-start;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;cursor:grab;font-size:12px;line-height:1.3;min-width:220px;max-width:260px;flex-shrink:0;">'
+          + thumb
+          + '<div style="flex:1;min-width:0;">'
+          +   '<div style="display:flex;gap:4px;margin-bottom:2px;">' + nets + '</div>'
+          +   '<div style="overflow:hidden;text-overflow:ellipsis;">' + caption + '</div>'
+          + '</div>'
+          + '</div>';
+      });
+    }
+    html += '</div></div>'; // close horizontal-strip + tray
+
     html += '</div>'; // close two-column grid
     return html;
   },
