@@ -616,6 +616,14 @@ var SocialBranch = {
   _updateMockPreview: function() {
     var host = document.getElementById('sb-preview'); if (host) host.innerHTML = SocialBranch._renderMockPreview();
   },
+  // datetime-local boxes show and read LOCAL time. Filling them from toISOString() (UTC) moved a
+  // post 4-5 hours later every time it was opened and saved.
+  _localInput: function(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    var z = function(n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
+  },
   _renderCompose: function() {
     SocialBranch._ensureMockCss();
     var draft = SocialBranch._editingPost || { id:'', caption:'', media:[], networks:[], scheduledAt:'', status:'draft' };
@@ -628,9 +636,12 @@ var SocialBranch = {
     // 1. Networks — big tappable chips; the three that post today first, the rest behind "More"
     var connected = SocialBranch._getConnectedNetworks();
     var draftMediaType = SocialBranch._detectBatchMediaType(draft.media || []);
+    // Brand-new post: Facebook, Instagram and Google start checked. Saved posts keep their own choices.
+    var isNewPost = !draft.id && !(draft.networks || []).length;
+    var startOn = isNewPost ? ['facebook', 'instagram', 'gmb'] : (draft.networks || []);
     var chip = function(n) {
       var isConnected = connected.indexOf(n.id) >= 0;
-      var checked = (draft.networks || []).indexOf(n.id) >= 0;
+      var checked = startOn.indexOf(n.id) >= 0;
       var compat = n.accepts === 'both' || draftMediaType === 'none' || n.accepts === draftMediaType;
       var disabled = !isConnected || !compat;
       var reason = !isConnected ? 'not connected' : (!compat ? (n.accepts === 'video' ? 'needs video' : 'photo only') : '');
@@ -663,7 +674,7 @@ var SocialBranch = {
 
     // 5. Schedule + tools + actions
     html += '<div style="margin-top:16px;">' + lbl('When')
-      + '<input type="datetime-local" id="sb-schedule" value="' + (draft.scheduledAt ? new Date(draft.scheduledAt).toISOString().slice(0,16) : '') + '" onchange="SocialBranch._updateMockPreview()" style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:15px;font-family:inherit;background:var(--white);color:var(--text);max-width:100%;">'
+      + '<input type="datetime-local" id="sb-schedule" value="' + (draft.scheduledAt ? SocialBranch._localInput(draft.scheduledAt) : '') + '" onchange="SocialBranch._updateMockPreview()" style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:15px;font-family:inherit;background:var(--white);color:var(--text);max-width:100%;">'
       + '<div style="font-size:11px;color:var(--text-light);margin-top:4px;">Leave empty to post as soon as the hourly runner ticks.</div></div>';
     var hgroups = SocialBranch._getHashtagGroups();
     html += '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
@@ -724,7 +735,7 @@ var SocialBranch = {
         var cb = lbl.querySelector('input[type="checkbox"]');
         var isConnected = SocialBranch._getConnectedNetworks().indexOf(lbl.getAttribute('data-net')) >= 0;
         var disabled = !isConnected || !compat;
-        if (cb) { cb.disabled = disabled; if (disabled) cb.checked = false; }
+        if (cb) { cb.disabled = disabled; if (disabled) cb.checked = false; lbl.classList.toggle('on', cb.checked); }
         lbl.style.opacity = disabled ? 0.45 : 1;
         lbl.style.cursor = disabled ? 'not-allowed' : 'pointer';
       });
@@ -1866,7 +1877,7 @@ var SocialBranch = {
       return '<button type="button" onclick="SocialBranch._bulkToggleNet(\'' + f.id + '\',\'' + n.id + '\')" style="padding:5px 10px;border-radius:14px;border:1px solid ' + (on ? n.color : 'var(--border)') + ';background:' + (on ? n.color + '20' : 'var(--white)') + ';color:' + (on ? n.color : 'var(--text-light)') + ';font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-weight:' + (on ? '700' : '500') + ';">' + SocialBranch._netIcon(n.icon, 11) + n.name + '</button>';
     }).join(' ');
 
-    var dtVal = f.scheduledAt ? new Date(f.scheduledAt).toISOString().slice(0,16) : '';
+    var dtVal = f.scheduledAt ? SocialBranch._localInput(f.scheduledAt) : '';
 
     var captionArea;
     if (f.captionLoading) {
@@ -2192,7 +2203,7 @@ var SocialBranch = {
   _rescheduleInline: function(postId) {
     var p = SocialBranch._getPosts().find(function(x){ return x.id === postId; });
     if (!p) return;
-    var current = p.scheduledAt ? new Date(p.scheduledAt).toISOString().slice(0,16) : '';
+    var current = p.scheduledAt ? SocialBranch._localInput(p.scheduledAt) : '';
     var v = prompt('New date/time (YYYY-MM-DDTHH:MM, 24h):\n\nExample: 2026-05-15T14:30', current);
     if (!v) return;
     var d = new Date(v);
