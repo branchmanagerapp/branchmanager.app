@@ -1,5 +1,5 @@
 {
-  "version": 1281,
-  "released": "2026-11-15",
-  "notes": "Call Center: Listen button shows for Twilio voicemails"
+  "version": 1282,
+  "released": "2026-12-19",
+  "notes": "Social Branch: scheduled time shows local time; new posts start with Facebook, Instagram, Google checked"
 }
