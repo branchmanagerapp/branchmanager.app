@@ -1,7 +1,7 @@
 # Builds hub-570301.html — the "everything" hub. Edit the CATALOG, re-run, deploy.
 import html, re, sys, datetime
 
-UPDATED = "Oct 11, 2026"
+UPDATED = "Dec 31, 2026"
 BM = "https://branchmanager.app/"
 
 # tags: L locked · X external site · T template · D older duplicate · P parked · S short link · PUB public · NEW
@@ -11,12 +11,12 @@ PANELS = [
    ("",[
     ("Ground Control","ground-control-7c3f9a.html","Estimates to send, what needs doing, social, launcher links. Short link /gc. (Calendar + past days now live in the app.)",["S"]),
     ("Calendar + past days — in the app","https://branchmanager.app/#schedule","One calendar. Past days show a 📸 chip; tap for the photos. Lazy.",["X"]),
-    ("Estimate board — in the app","https://branchmanager.app/#estimates","Read-only mirror of Jobber inside Branch Manager.",["X","NEW"]),
+    ("Estimate board — in the app","https://branchmanager.app/#estimates","Read-only mirror of Jobber inside Branch Manager.",["X"]),
     ("Home — one question","home-snt-3f8b12.html","What do you want to do right now? Tap it.",[]),
-    ("Today sheet","today-snt-9d4b1e.html","Done · waiting on you · new leads. Short link /today.",["S"]),
+    ("This Week sheet","today-snt-9d4b1e.html","Last rebuilt in October. Done · waiting on you · new leads. Short link /today.",["S"]),
     ("The Plan","plan-snt-8c31d7.html","Right-now → this-week → this-month, one step at a time.",[]),
-    ("Run schedule — Catherine's order","schedule-snt-c47a2e.html","Straight down Catherine's note. Short link /runsheet.",["S"]),
-    ("Estimate board — web page","estimates-snt-4b8e2f.html","Money owed, drafts, requests, open jobs, quotes out — rebuilt from live Jobber Oct 11 (scripts/build-estimate-board.py).",["NEW"]),
+    ("Run sheet — Sept 18–27","schedule-snt-c47a2e.html","The September run sheet. Straight down Catherine's note. Short link /runsheet.",["S"]),
+    ("Estimate board — web page","estimates-snt-4b8e2f.html","Money owed, drafts, requests, open jobs, quotes out — rebuilt from live Jobber, last on Nov 14 (scripts/build-estimate-board.py).",[]),
     ("Estimates & jobs map","estimates-map-3f9c21.html","Every quote & job plotted, color-coded by status. Short link /map.",["S"]),
     ("Day by Day — photo recaps","day-recap-7e31c9.html","What we were out doing — real days, real trees.",[]),
     ("Enough. — the breathe page","enough-snt-7b7e05.html","Read this instead of the feed, then come back and tap one thing.",[]),
@@ -24,7 +24,7 @@ PANELS = [
   ]),
   ("To-do lists","every list that exists — the queue is the accountability page",[
    ("Live lists",[
-    ("Go-live queue (accountability page)","accountability-a1f7.html","THE queue. Failures, rules, and the prioritized go-live plan. Work it top-down.",[]),
+    ("What's Next — Doug + Catherine","accountability-a1f7.html","The accountability page, most important first. Last updated Nov 15.",[]),
     ("Master to-do","bm-todo-101167.html","Branch Manager, SmartLawn, books, equipment — one place.",[]),
     ("To-Do (locked)","todo-snt-7c21f4.html","Password-locked live to-do dashboard. Bookmarked on your phone.",["L"]),
     ("Tree to-dos · Fieldy Aug 26 – Sep 3","todo-tree-sep3-8b2f6d.html","What Fieldy heard across 11 recordings, as checkboxes.",[]),
@@ -36,8 +36,6 @@ PANELS = [
     ("One Inbox — the task system","one-inbox.html","Why the to-dos felt scattered and the design that fixes it.",[]),
    ]),
    ("Older lists",[
-    ("To-Do — Jul 1 (Tree / SmartLawn / Skate)","todo-c62a28.html","Snapshot from Jul 1 2026.",["D"]),
-    ("2nd Nature command center (Jul)","command-center-2ntr-a91f3d.html","Status · calendar · to-do · pages, July version.",["D"]),
     ("Morning recap — Jul 6","recap-snt-7f2e4c.html","Money map from live BM data on Jul 6.",["D"]),
     ("BM update — Jul 7","update-jul7-3e91c4.html","Everything fixed + your 4 quick actions that day.",["D"]),
    ]),
@@ -47,9 +45,9 @@ PANELS = [
     ("How we work — the workflow","workflow-snt-e82c4b.html","One system, three people: Doug, Catherine, Claude. Short link /work.",["S"]),
     ("Ground rules — how Claude works with you","ground-rules-c4e2.html","Enforced on every message and in long-term memory. Yours to change.",[]),
     ("Catherine — Branch Manager quick start","catherine-start-b7d3f2.html","One app on her phone for jobs, schedule, photos, invoices.",[]),
-    ("Jimmy Cottrell — working together (gear rental terms)","jimmy.html","Day rates for the gear, insurance + additional-insured terms, works under his own name.",[]),
-    ("Social HQ — for Catherine","social-hq-4b2c7e/","Everything for social + the Nextdoor vote on one link. Claude drafts, Catherine approves.",["NEW"]),
-    ("Local presence — RealWork / Google status","local-presence-7e2c91.html","Why the public feed is empty and what unblocks Google + Facebook posting.",["NEW"]),
+    ("Jimmy Cottrell — working together (gear rental terms)","jimmy/","Day rates for the gear, insurance + additional-insured terms, works under his own name.",[]),
+    ("Social HQ — for Catherine","social-hq-4b2c7e/","Everything for social + the Nextdoor vote on one link. Claude drafts, Catherine approves.",[]),
+    ("Local presence — RealWork / Google status","local-presence-7e2c91.html","Why the public feed is empty and what unblocks Google + Facebook posting.",[]),
     ("SocialBranch in 5 minutes","socialbranch-guide-4e7b21.html","Claude drafts posts, Catherine approves. Nothing sends itself.",[]),
     ("Shop & fridge — clean & stocked","cleaning-4c8f21.html","A simple system that sticks with a busy crew.",[]),
     ("Photo → Claude pipeline","ops.html","iPhone photo → Save to Files → iCloud Desktop → Screenshots. Then say 'look at the photos.'",[]),
@@ -60,7 +58,6 @@ PANELS = [
     ("Hey Catherine & Ryan — the last couple weeks","recap-2wk-8b3d1a.html","Warm photo recap of the storm weeks.",[]),
     ("Catherine — your hours & pay, please review","catherine-hours-a7f3c2.html","Tap any number to fix it.",[]),
     ("Nextdoor Fave vote kit","nextdoor-fave-9d4c2e.html","Everything to send for the Fave Awards. Nothing here sends itself.",[]),
-    ("Questions for Ryan","ryan-questions-4c8a2d.html","Set-aside and storm questions, printable.",[]),
    ]),
   ]),
  ]),
@@ -90,14 +87,22 @@ PANELS = [
     ("Are you actually making money? — calculator","calculator/","Tree business calculator (public, on branchmanager.app).",["PUB"]),
    ]),
   ]),
-  ("Storm work","the playbook and everything hanging off it (Sept 10)",[
-   ("",[
-    ("The Storm Playbook","storm-work-4e7a21.html","Storm revenue strategy — the top page; the others share its nav.",["NEW"]),
+  ("Storm work","the New Hampshire job, the pitch and the storm pages",[
+   ("New Hampshire storm job — Dec 28–30",[
+    ("Job sheet","https://peekskilltree.com/newhampshire/","All 14 jobs on one sheet, with a print button.",["X","PUB","NEW"]),
+    ("Maps and trip log","https://peekskilltree.com/newhampshire/maps/","Every stop, day by day.",["X","PUB","NEW"]),
+    ("Photos and videos","https://peekskilltree.com/newhampshire/photos/","",["X","PUB","NEW"]),
+    ("Receipts for reimbursement","https://peekskilltree.com/newhampshire/reimbursements/","Hotels and food, by date or type.",["X","PUB","NEW"]),
+    ("Crew safety steps","https://peekskilltree.com/newhampshire/safety/","One page, with a print copy.",["X","PUB","NEW"]),
+   ]),
+   ("Pitch",[
+    ("Storm crew paperwork help","https://peekskilltree.com/storm-paperwork/","Crew texts and photos turned into finished job sheets. For storm contractors.",["X","PUB","NEW"]),
+   ]),
+   ("Storm pages",[
     ("Andrew — the Storm Desk","andrew-storm-desk-5b8e31.html","Storms are the best-paying and worst-run work. Andrew runs the desk.",[]),
-    ("Storm subcontractor agreement + rate schedule","sub-agreement-9d2e47.html","Draft v1, printable.",["NEW"]),
+    ("Storm subcontractor agreement + rate schedule","sub-agreement-9d2e47.html","Draft v1, printable.",[]),
     ("$90k hook-lift — consolidate the fleet?","hooklift-8a6720.html","The fleet decision behind the storm play.",[]),
-    ("Set-asides: Catherine's WBE & Ryan's SDVOB","storm-setasides-6b1f3e.html","What each cert can and can't do.",["NEW"]),
-    ("Questions for Ryan","ryan-questions-4c8a2d.html","Why these questions.",["NEW"]),
+    ("Set-asides: Catherine's WBE & Ryan's SDVOB","storm-setasides-6b1f3e.html","What each cert can and can't do.",[]),
     ("Tree Camp — storm relief, Jul 19–22","treeguysummercamp.html","Postcard Cabins deployment recap. Short link /tree-camp.",["S"]),
     ("Tree Guy Summer Camp — the pitch","treeguypitch.html","A modest proposal for Postcard Cabins.",[]),
    ]),
@@ -115,6 +120,9 @@ PANELS = [
    ("Partners",[
     ("Second Nature × BrinkStar — working together","snt-brinkstar-7e4a2c.html","Options, equipment values, next steps (shareable).",[]),
     ("Brink jobs — crew settle-up","brink-jobs-9e4c17.html","Doug × Brinkstar × Michelle, Aug 4–5.",[]),
+    ("Jimmy — how arrangements work","jimmy/partnership.html","Five ways two tree outfits work together.",["NEW"]),
+    ("Jimmy — how equipment rates work","jimmy/rates.html","What rental yards publish, and what a rate includes.",["NEW"]),
+    ("Firewood yard together","firewood.html","One shared firewood yard instead of six little ones. Short link /firewood.",["S","NEW"]),
     ("Work together — the co-op page","partners.html","How local crews swap work through Branch Manager (public).",["PUB"]),
     ("Crew profit-share — design for review","profit-share-design-4e7b21.html","Path-to-ownership design. No code yet.",[]),
    ]),
@@ -125,6 +133,8 @@ PANELS = [
     ("Ram 2500 — keep it or let it go?","ram2500-68c5d8.html","The honest math on an underwater work truck.",[]),
     ("Intrepid KM100 — financing","intrepid-financing-6b2e.html","$1,100/mo · 60 mo · Geneva Capital. Delivered Sept 4.",[]),
     ("KM100 parts & shipping","km100-parts-423a29.html","Genuine Kubota D1105 parts.",[]),
+    ("KM100 service book","km100/","Hour meter, daily check, service and manuals for the crew. Needs the full link with its key.",["L","NEW"]),
+    ("Bandit 254 parts sheet","chipper-254-747657.html","The shutdown switch, for the dealer counter.",["NEW"]),
     ("Fleet — full detail","fleet-full-5e88b2.html","Every truck & machine.",["L"]),
     ("Hook-lift (private numbers)","hooklift-3a09d5.html","",["L"]),
     ("Ram 2500 (private loan detail)","ram2500-priv-7c41e9.html","",["L"]),
@@ -155,6 +165,7 @@ PANELS = [
     ("Land clearing","https://peekskilltree.com/land-clearing.html","",["X"]),
     ("Roof soft washing","https://peekskilltree.com/roof-soft-washing.html","New service page — slate / tile / asphalt.",["X"]),
     ("Our work","https://peekskilltree.com/our-work.html","",["X"]),
+    ("Recent work near you","https://peekskilltree.com/recent-work.html","Real jobs on a map, by town.",["X","PUB","NEW"]),
     ("Service areas","https://peekskilltree.com/service-areas.html","Westchester, Putnam & Dutchess — 36 town pages hang off this.",["X"]),
     ("FAQ","https://peekskilltree.com/faq.html","",["X"]),
     ("Contact","https://peekskilltree.com/contact.html","",["X"]),
@@ -178,14 +189,17 @@ PANELS = [
     ("We've moved to Branch Manager","updates/","Customer notice.",["PUB"]),
    ]),
    ("Marketing",[
-    ("Approve work days (private — open from your saved link)","approve-work-9f3b6c.html","Nightly camera-roll drafts: tap Approve to publish town+date+photos to the public map, Skip to keep private. Needs the #key link.",["L","NEW"]),
-    ("Photos → pages, automatically — build plan","photos-to-pages-8e2d4b.html","Measured gaps (iCloud thumbnails, 17 of 21 work days with no job record, the town-park trap) + the 5-piece build. One Doug step: Download Originals.",["NEW"]),
-    ("RealWork Labs — use it or build it","realwork-diy-5a7c1e.html","Eli's Sept 11 pitch taken apart: don't buy; publish the jobs-near-you map + job pages ourselves. 3-step DIY plan.",["NEW"]),
-    ("Local presence — RealWork, Google, Recent Work feed","local-presence-7e2c91.html","The 3 blockers to getting found where we work, whose move each is, and the RealWork verdict.",["NEW"]),
+    ("Approve work days (private — open from your saved link)","approve-work-9f3b6c.html","Nightly camera-roll drafts: tap Approve to publish town+date+photos to the public map, Skip to keep private. Needs the #key link.",["L"]),
+    ("Photos → pages, automatically — build plan","photos-to-pages-8e2d4b.html","Measured gaps (iCloud thumbnails, 17 of 21 work days with no job record, the town-park trap) + the 5-piece build. One Doug step: Download Originals.",[]),
+    ("RealWork Labs — use it or build it","realwork-diy-5a7c1e.html","Eli's Sept 11 pitch taken apart: don't buy; publish the jobs-near-you map + job pages ourselves. 3-step DIY plan.",[]),
+    ("Local presence — RealWork, Google, Recent Work feed","local-presence-7e2c91.html","The 3 blockers to getting found where we work, whose move each is, and the RealWork verdict.",[]),
     ("Marketing plan — Second Nature Tree","marketing-plan.html","Margin over volume; review flywheel; no customer-facing rates.",[]),
     ("Marketing hub — three brands","marketing-hub.html","Brand tokens, channel board, post-in-advance system, weekly batch calendar.",[]),
-    ("Social HQ — for Catherine","social-hq-4b2c7e/","Nextdoor vote kit + 10 weeks of drafted posts, one link.",["NEW"]),
-    ("Post preview — Instagram / Facebook / Google","social-hq-4b2c7e/posts.html","Every Wednesday 4 PM, Sept 16 – Nov 18, exactly as they'll appear. Approve in SocialBranch.",["NEW"]),
+    ("Social HQ — for Catherine","social-hq-4b2c7e/","Nextdoor vote kit + 10 weeks of drafted posts, one link.",[]),
+    ("Post preview — Instagram / Facebook / Google","social-hq-4b2c7e/posts.html","Every Wednesday 4 PM, Sept 16 – Nov 18, exactly as they'll appear. Approve in SocialBranch.",[]),
+    ("Video picker","social-hq-4b2c7e/videos.html","The 20 marketing clips, four frames each.",["NEW"]),
+    ("Marketing tutorial","marketing-tutorial.html","How to see, change and add posts in Branch Manager.",["NEW"]),
+    ("Make a post","post-maker-cbe457.html","One card per work day. Nothing is posted until you post it.",["NEW"]),
     ("Yard sign — print-ready 24×18","sntree-signs-004491.html","Real site colors.",[]),
     ("Yard sign — source","sntree-sign-src.html","",["D"]),
     ("The CapCut playbook","capcut-playbook-9c2f4a.html","iPhone + GoPro → posted.",[]),
@@ -266,6 +280,7 @@ PANELS = [
     ("Blog — is a robotic mower worth it in Westchester?","https://smartlawnny.com/blog/is-a-robotic-mower-worth-it-westchester.html","",["X"]),
     ("Sales rep program","https://smartlawnny.com/sales-rep.html","",["X"]),
     ("Catalog","https://smartlawnny.com/catalog.html","",["X"]),
+    ("Leave a review","https://smartlawnny.com/review.html","",["X","PUB","NEW"]),
     ("Marketing plan — Smart Lawn","https://smartlawnny.com/marketing-plan","Category education + landscaper fleet channel.",["X"]),
     ("AI discoverability — llms.txt","https://smartlawnny.com/llms.txt","13 real mowers with prices, 30 towns, 3 plans.",["X"]),
    ]),
@@ -275,6 +290,8 @@ PANELS = [
     ("Navimow H220","https://smartlawnny.com/products/navimow-h220.html","",["X"]),
     ("Navimow i215 LiDAR","https://smartlawnny.com/products/navimow-i215-lidar.html","",["X"]),
     ("Navimow i105E","https://smartlawnny.com/products/navimow-i105e.html","",["X"]),
+    ("Navimow i210 AWD","https://smartlawnny.com/products/navimow-i210-awd.html","",["X","NEW"]),
+    ("Navimow Mowgate","https://smartlawnny.com/products/navimow-mowgate.html","",["X","NEW"]),
     ("Terranox CM240","https://smartlawnny.com/products/navimow-terranox-cm240m1.html","",["X"]),
     ("Terranox CM120","https://smartlawnny.com/products/navimow-terranox-cm120m1.html","",["X"]),
     ("FJD RM21","https://smartlawnny.com/products/fjd-rm21.html","",["X"]),
@@ -373,20 +390,24 @@ PANELS = [
   ]),
   ("Status, audits & plans","how the software is doing",[
    ("Right now",[
-    ("Go-live queue (accountability)","accountability-a1f7.html","The queue. Failures, rules, prioritized plan.",[]),
+    ("What's Next (accountability page)","accountability-a1f7.html","Where leaving Jobber stands. Last updated Nov 15.",[]),
     ("Monthly costs","costs-b3d9.html","What it costs to keep it stable and secure, tiered.",[]),
     ("System map — schema + architecture","system-map.html","Every table, file location, server function.",[]),
     ("Back office — ops home","ops.html","Three storefronts, one back office.",[]),
     ("Marketing hub — three brands","marketing-hub.html","",[]),
     ("AI agents — status & to-do","ai-agents-9e3f72.html","Agents read, analyze, draft — never touch customers or money.",[]),
+    ("Phone switch plan — Dialpad to Twilio","phone-switch-7d41c9.html","Same number, everything logged in Branch Manager. Nov 12.",["NEW"]),
+    ("Knowledge base","knowledge/","Facts already checked, with where they came from.",["NEW"]),
    ]),
    ("Reports & audits",[
     ("Hardening sprint — Aug 1 report","hardening-report-3e8b2f.html","All claims verified against live production.",[]),
+    ("Condensing audit — Sept 20","app-audit-5c2e91.html","What is doubled up in the app, and what could go.",["NEW"]),
+    ("Jobber cleanup list","jobber-cleanup.html","",["L","NEW"]),
     ("App Store readiness audit","appstore-audit-9f2c.html","Code-verified, Aug 8.",[]),
     ("iOS App Store plan","appstore-plan-7d41c9.html","Capacitor shell + native pieces. Scoping only.",[]),
     ("BM cutover — to 99.999%","cutover.html","Trust blockers, Jobber parity, data cutover.",[]),
-    ("The cutover — Jobber off by Aug 14","jobber-cutover-4e7b21.html","",[]),
-    ("Dialpad replacement — research","dialpad-alternatives-4c81a2.html","OpenPhone wins — when you're ready.",[]),
+    ("The cutover — the August plan","jobber-cutover-4e7b21.html","The Aug 14 date passed. Current status is on What's Next.",["D"]),
+    ("Dialpad replacement — research","dialpad-alternatives-4c81a2.html","Older research. The plan is now Twilio, see Phone switch plan.",["D"]),
     ("Quote editor — final layout","quote-layout-preview.html","",[]),
    ]),
    ("Proposals built on BM",[
@@ -405,8 +426,7 @@ PANELS = [
  ("money","💰","Money","Books, tax, loans, private numbers", [
   ("Books & tax","for Kevin Fay, CPA, and the state",[
    ("",[
-    ("2025 books for Kevin Fay, CPA","cpa2025-1aefb4.html","Both entities reconciled. Locked with Kevin's password.",["L"]),
-    ("NY sales tax — where we stand","sales-tax-status-4b7e2d.html","Tree + Skate current through Jun–Aug 2026; the '$4k paid twice' story.",["NEW"]),
+    ("NY sales tax — where we stand","sales-tax-status-4b7e2d.html","Tree + Skate current through Jun–Aug 2026; the '$4k paid twice' story.",[]),
     ("How payroll & job costing work","how-payroll-works-4e91c7.html","",[]),
     ("Payroll — legal setup status & plan","payroll-status-6d92c4.html","",[]),
     ("How to file payroll quarterly","payroll-quarterly-guide-3a7f.html","",[]),
@@ -429,6 +449,7 @@ PANELS = [
     ("Everything (private)","everything-6d12aa.html","Doug — everything I do, private edition.",["L"]),
     ("Portfolio","portfolio-7e21a9.html","Robinhood picture.",["L"]),
     ("Net worth","networth-4a91c7.html","The full balance sheet.",["L"]),
+    ("Tree Money","money/","Month, year, plan, repairs, savings and trucks. Short link /money.",["L","S","NEW"]),
     ("Debt page","debt-2c77e1.html","The restructure plan.",["L"]),
     ("Jon deal","jon-deal-8b3f04.html","The 50/50 structure.",["L"]),
     ("Fleet — full detail","fleet-full-5e88b2.html","",["L"]),
@@ -511,6 +532,19 @@ PANELS = [
     ("Rider portal","https://skateos.com/rider/","",["X"]),
     ("Cardiel","https://skateos.com/cardiel","",["X"]),
    ]),
+   ("New since October",[
+    ("Crew handbook","https://skateos.com/crew/","Opening, closing, register, lessons, stock and the daily checklist.",["X","NEW"]),
+    ("Get the crew app","https://skateos.com/crew/app/","",["X","NEW"]),
+    ("Extra work, extra pay","https://skateos.com/crew/extra/","",["X","NEW"]),
+    ("Shop meeting — Dec 4","https://skateos.com/meeting/","Action items, decisions, graphics, events and ideas.",["X","NEW"]),
+    ("Graphics vote","https://skateos.com/graphics/","Old 2nd Nature graphics to vote on.",["X","PUB","NEW"]),
+    ("The park","https://skateos.com/2ntr/park/","Hours, passes and lessons.",["X","PUB","NEW"]),
+    ("Local skateparks","https://skateos.com/parks","259 parks within two hours, on a map.",["X","PUB","NEW"]),
+    ("After-hours door sign","https://skateos.com/door/sign/","Printable day-pass sign.",["X","NEW"]),
+    ("skateOS for skatepark operators","https://skateos.com/sales","Pricing and what it does.",["X","PUB","NEW"]),
+    ("Technical appendix for Jon","https://skateos.com/marchand/schema/","",["X","NEW"]),
+    ("2ntr.com — the shop","https://www.2ntr.com/","The Square store.",["X","PUB","NEW"]),
+   ]),
    ("Crew / internal",[
     ("Staff tutorial","https://skateos.com/tutorial","Door, register, members.",["X"]),
     ("Door setup","https://skateos.com/door","",["X"]),
@@ -528,6 +562,13 @@ PANELS = [
     ("skateOS task board (GitHub project)","https://github.com/users/peekskilltree/projects/1","",["X"]),
    ]),
   ]),
+  ("Older pages on peekskilltree.com","from March",[
+   ("",[
+    ("Paul Hintz — team page","https://peekskilltree.com/paul/","",["X","D"]),
+    ("Rider profile form","https://peekskilltree.com/riderQ/","",["X","D"]),
+    ("Gear survey","https://peekskilltree.com/skateparkQ/","",["X","D"]),
+   ]),
+  ]),
   ("Skate pages on branchmanager.app","older decision briefs and hubs",[
    ("",[
     ("Skate park — macro financials","skate-macro-f36585.html","2nd Nature 3 Inc, built Aug 7.",[]),
@@ -540,8 +581,6 @@ PANELS = [
     ("— What each one really costs","shop-decision-6b2f19-pricing.html","",[]),
     ("— The processor question","shop-decision-6b2f19-processor.html","",[]),
     ("— How the site actually works","shop-decision-6b2f19-stack.html","",[]),
-    ("2nd Nature hub — everything we built (Jul 2)","hub-2ntr-8c31a9.html","",["D"]),
-    ("2nd Nature hub — links + to-do (Jul 1)","hub-5803129f.html","",["D"]),
     ("Jon deal (locked)","jon-deal-8b3f04.html","",["L"]),
    ]),
   ]),
@@ -557,6 +596,8 @@ PANELS = [
     ("/map → Estimates map","estimates-map-3f9c21.html","",["S"]),
     ("/dennis → Lucente statement","lucente-invoice-7b3e9c.html","",["S"]),
     ("/tree-camp → Tree camp","treeguysummercamp.html","",["S"]),
+    ("/firewood → Firewood yard","firewood.html","",["S","NEW"]),
+    ("/money → Tree Money","money/","",["L","S","NEW"]),
     ("/catherine → Catherine AI proposal","catherine/","",["S"]),
     ("/ireland → Ireland Lacrosse pitch","ireland/","",["S"]),
     ("Adding a short link","","Worker source drifted from deployed — recover the deployed worker first, never wrangler deploy from a fresh clone.",[]),
@@ -577,7 +618,7 @@ PANELS = [
    ("Business tools",[
     ("Gmail — info@peekskilltree.com","https://mail.google.com/mail/u/0/","",["X"]),
     ("Google Business Profile","https://business.google.com","",["X"]),
-    ("Dialpad","https://dialpad.com","Being replaced by OpenPhone.",["X"]),
+    ("Dialpad","https://dialpad.com","The plan is to move this number to Twilio.",["X"]),
     ("Mailgun","https://app.mailgun.com","",["X"]),
     ("Robinhood agentic trading (read-only)","https://agent.robinhood.com/mcp/trading","Never trade from here.",["X"]),
    ]),
@@ -588,6 +629,7 @@ PANELS = [
     ("peekskilltree/claude-sync","https://github.com/peekskilltree/claude-sync","Nightly chats + memory sync between Macs.",["X"]),
     ("peekskilltree/skateos-site","https://github.com/peekskilltree/skateos-site","Skate deploy snapshots.",["X"]),
     ("peekskilltree/skateOS-mini","https://github.com/peekskilltree/skateOS-mini","Skate source of truth.",["X"]),
+    ("peekskilltree/bm-daily-match","https://github.com/peekskilltree/bm-daily-match","The daily check that Branch Manager matches Jobber.",["X","NEW"]),
    ]),
   ]),
   ("On this Mac","files that run the operation (no secrets listed here)",[
